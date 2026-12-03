@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/glass.dart';
 import '../../shared/widgets.dart';
+import '../advice/ai_assistant_screen.dart';
 import 'investment_intelligence_screen.dart';
 import 'invest_screen.dart';
 import 'stocks_screen.dart';
@@ -46,6 +47,15 @@ class _InvestHubScreenState extends ConsumerState<InvestHubScreen> {
                     24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
+                    if (ModalRoute.of(context)?.isFirst == true &&
+                        ref.watch(homeShortcutTabProvider) == 3)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: GlassSurface(
+                          radius: 24,
+                          child: BackButton(onPressed: () => selectMainTab(ref, 0)),
+                        ),
+                      ),
                     Text(
                       context.l10n.investmentIntelligence,
                       style: glassTitle(context),
@@ -93,8 +103,7 @@ class _InvestHubScreenState extends ConsumerState<InvestHubScreen> {
                     if (!_research)
                       _StocksPreview(
                         onTap: () => _openFeature(const StocksScreen()),
-                        onAssistant: () =>
-                            _openFeature(const InvestmentIntelligenceScreen()),
+                        onAssistant: () => openInvestmentAssistant(context),
                       ),
                     if (_research)
                       for (final (index, icon, title, detail) in [
@@ -285,7 +294,7 @@ class _StocksPreview extends ConsumerWidget {
           child: CompactAction(
             onPressed: onAssistant,
             icon: Icons.auto_awesome,
-            label: context.l10n.aiBeginners,
+            label: context.l10n.askAi,
           ),
         ),
         const SizedBox(height: 10),

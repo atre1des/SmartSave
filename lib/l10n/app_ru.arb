@@ -704,5 +704,22 @@
   "avatarTiger": "Тигр",
   "avatarLion": "Лев",
   "avatarPig": "Свинья",
-  "avatarMonkey": "Обезьяна"
+  "avatarMonkey": "Обезьяна",
+  "chatActions": "Действия с чатом",
+  "shareChat": "Поделиться чатом",
+  "clearChat": "Очистить чат",
+  "deleteChat": "Удалить чат",
+  "clearChatQuestion": "Очистить этот чат?",
+  "deleteChatQuestion": "Удалить этот чат?",
+  "clearChatWarning": "Сообщения будут удалены. Чат останется в истории.",
+  "deleteChatWarning": "Чат будет удалён навсегда. Это действие нельзя отменить.",
+  "chatCleared": "Чат очищен",
+  "chatDeleted": "Чат удалён",
+  "nothingToShare": "Нечем поделиться",
+  "copyChatFallback": "Здесь нельзя поделиться чатом. Вы можете скопировать его.",
+  "copyChat": "Скопировать чат",
+  "chatCopied": "Чат скопирован",
+  "chatSpeakerYou": "Вы",
+  "chatChangeFailed": "Не удалось сохранить изменение чата. Попробуйте ещё раз.",
+  "emptyChatAction": "Нет чата, который можно изменить."
 }

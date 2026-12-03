@@ -832,5 +832,22 @@
   "avatarTiger": "Tiger",
   "avatarLion": "Lion",
   "avatarPig": "Pig",
-  "avatarMonkey": "Monkey"
+  "avatarMonkey": "Monkey",
+  "chatActions": "Chat actions",
+  "shareChat": "Share Chat",
+  "clearChat": "Clear Chat",
+  "deleteChat": "Delete Chat",
+  "clearChatQuestion": "Clear this conversation?",
+  "deleteChatQuestion": "Delete this conversation?",
+  "clearChatWarning": "The messages in this conversation will be cleared. The conversation will stay in your history.",
+  "deleteChatWarning": "This conversation will be permanently deleted. This action cannot be undone.",
+  "chatCleared": "Chat cleared",
+  "chatDeleted": "Chat deleted",
+  "nothingToShare": "Nothing to share",
+  "copyChatFallback": "Sharing is unavailable here. You can copy this conversation instead.",
+  "copyChat": "Copy chat",
+  "chatCopied": "Chat copied",
+  "chatSpeakerYou": "You",
+  "chatChangeFailed": "Could not save the chat change. Try again.",
+  "emptyChatAction": "There is no chat to change."
 }

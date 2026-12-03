@@ -7,7 +7,6 @@ import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../advice/ai_assistant_screen.dart';
-import '../advice/assistant_session.dart';
 import 'invest_screen.dart';
 
 class StocksScreen extends ConsumerStatefulWidget {
@@ -113,7 +112,7 @@ class _StocksScreenState extends ConsumerState<StocksScreen> {
                       child: _StockTile(
                         stock: stock,
                         onTap: () => _push(context, StockDetailsScreen(stock: stock)),
-                        onAskAI: () => _askAIAboutStock(stock),
+                        onAskAI: () => _askAIAboutStock(),
                       ),
                     ),
 
@@ -130,17 +129,7 @@ class _StocksScreenState extends ConsumerState<StocksScreen> {
 
   void _push(BuildContext context, Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
-  void _askAIAboutStock((String, String, String, String, String, bool) stock) {
-    assistantRouteActive.value = true;
-    appNavigatorKey.currentState?.push<void>(
-      MaterialPageRoute<void>(builder: (_) => AIAssistantScreen()),
-    ).whenComplete(() {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        assistantRouteActive.value = false;
-        // TODO: Prefill the AI chat with a question about this stock
-      });
-    });
-  }
+  void _askAIAboutStock() => openInvestmentAssistant(context);
 }
 
 extension StringExtension on String {

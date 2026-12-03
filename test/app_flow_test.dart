@@ -167,6 +167,39 @@ void main() {
               matching: find.byType(Scrollable),
             )
             .first;
+        final shortcuts = [
+          ('Begin Investing', 2),
+          ('Deposit', 1),
+          ('Investment Opportunities', 3),
+        ];
+        for (final (label, index) in shortcuts) {
+          await tester.scrollUntilVisible(
+            find.text(label).hitTestable(),
+            120,
+            scrollable: dashboardScroll,
+          );
+          await tester.tap(find.text(label).hitTestable());
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<AppNavigationBar>(find.byType(AppNavigationBar))
+                .selectedIndex,
+            index,
+          );
+          expect(find.byType(BackButton), findsOneWidget);
+          if (index == 1) {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tap(find.byType(BackButton));
+          }
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<AppNavigationBar>(find.byType(AppNavigationBar))
+                .selectedIndex,
+            0,
+          );
+        }
         final myGoals = find.text('Create your first goal');
         await tester.scrollUntilVisible(
           find.text('Recent'),
@@ -280,7 +313,25 @@ void main() {
         );
         expect(find.text('Investment Intelligence'), findsOneWidget);
         expect(find.text('Price change'), findsOneWidget);
-        await tester.tap(find.text('Explore'));
+        final askAi = find.text('Ask SmartSave AI');
+        await tester.scrollUntilVisible(askAi.hitTestable(), 130);
+        await tester.tap(askAi.hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Chat actions'), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<AppNavigationBar>(find.byType(AppNavigationBar))
+              .selectedIndex,
+          3,
+        );
+        expect(find.byType(BackButton), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Explore').hitTestable(),
+          -160,
+        );
+        await tester.tap(find.text('Explore').hitTestable());
         await tester.pumpAndSettle();
         expect(find.text('Thesis Autopsy'), findsOneWidget);
         expect(find.text('Price change'), findsNothing);

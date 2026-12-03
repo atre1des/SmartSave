@@ -704,5 +704,22 @@
   "avatarTiger": "Жолбарыс",
   "avatarLion": "Арыстан",
   "avatarPig": "Шошқа",
-  "avatarMonkey": "Маймыл"
+  "avatarMonkey": "Маймыл",
+  "chatActions": "Чат әрекеттері",
+  "shareChat": "Чатпен бөлісу",
+  "clearChat": "Чатты тазалау",
+  "deleteChat": "Чатты жою",
+  "clearChatQuestion": "Осы чатты тазалау керек пе?",
+  "deleteChatQuestion": "Осы чатты жою керек пе?",
+  "clearChatWarning": "Хабарлар өшіріледі. Чат тарихта қалады.",
+  "deleteChatWarning": "Чат біржола жойылады. Бұл әрекетті қайтару мүмкін емес.",
+  "chatCleared": "Чат тазаланды",
+  "chatDeleted": "Чат жойылды",
+  "nothingToShare": "Бөлісетін хабар жоқ",
+  "copyChatFallback": "Мұнда чатпен бөлісу мүмкін емес. Чатты көшіріп алуға болады.",
+  "copyChat": "Чатты көшіру",
+  "chatCopied": "Чат көшірілді",
+  "chatSpeakerYou": "Сіз",
+  "chatChangeFailed": "Чат өзгерісі сақталмады. Қайта көріңіз.",
+  "emptyChatAction": "Өзгертетін чат жоқ."
 }

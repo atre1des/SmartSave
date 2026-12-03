@@ -19,7 +19,6 @@ import '../../shared/theme.dart';
 import '../../shared/glass.dart';
 import '../../shared/widgets.dart' show RecordGroup;
 import '../invest/investment_intelligence_screen.dart';
-import 'advice_screens.dart';
 import 'assistant_session.dart';
 
 // Diagnostic flag - set to true to enable verbose layout logging
@@ -27,6 +26,21 @@ const bool kDebugLayout = true;
 
 /// Backend connectivity status for the AI assistant
 enum BackendStatus { unknown, checking, connected, disconnected }
+
+enum _ChatAction { newChat, share, clear, delete }
+
+Future<void> openInvestmentAssistant(BuildContext context) async {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  final wasActive = assistantRouteActive.value;
+  assistantRouteActive.value = true;
+  try {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const AIAssistantScreen()));
+  } finally {
+    assistantRouteActive.value = wasActive;
+  }
+}
 
 class AIAssistantScreen extends ConsumerStatefulWidget {
   const AIAssistantScreen({super.key, this.provider});
@@ -126,9 +140,18 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
   }
 
   void _startNewConversation() {
-    ref.read(aiConversationsProvider).startNew();
+    final conversations = ref.read(aiConversationsProvider);
+    if (!conversations.ready || conversations.busy) return;
+    conversations.startNew();
+    _resetConversationView();
+  }
+
+  void _resetConversationView() {
+    _input.clear();
     setState(() {
       _lastError = null;
+      _failedRequest = null;
+      _streamingContent = '';
       _showModeSelector = true;
     });
   }
@@ -283,12 +306,118 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
     if (request != null) _streamResponse(conversations, request);
   }
 
-  void _clearConversation() {
-    ref.read(aiConversationsProvider).clear();
-    setState(() {
-      _lastError = null;
-      _showModeSelector = true;
-    });
+  void _showChatFeedback(String message) {
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _confirmConversationEdit({
+    required bool delete,
+    String? id,
+  }) async {
+    final conversations = ref.read(aiConversationsProvider);
+    final target = id ?? conversations.activeId;
+    if (conversations.busy || !conversations.ready) return;
+    if (target == null || (!delete && conversations.messages.isEmpty)) {
+      _showChatFeedback(context.l10n.emptyChatAction);
+      return;
+    }
+    final strings = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          delete ? strings.deleteChatQuestion : strings.clearChatQuestion,
+        ),
+        content: Text(
+          delete ? strings.deleteChatWarning : strings.clearChatWarning,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(strings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(delete ? strings.delete : strings.clearChat),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        !identical(ref.read(aiConversationsProvider), conversations)) {
+      return;
+    }
+    final wasActive = target == conversations.activeId;
+    final saved = delete
+        ? await conversations.delete(target)
+        : await conversations.clear(target);
+    if (!mounted) return;
+    if (saved && wasActive) _resetConversationView();
+    _showChatFeedback(
+      !saved
+          ? strings.chatChangeFailed
+          : delete
+          ? strings.chatDeleted
+          : strings.chatCleared,
+    );
+  }
+
+  Future<void> _shareConversation() async {
+    final conversations = ref.read(aiConversationsProvider);
+    final strings = context.l10n;
+    final text = conversations.exportSelected(
+      user: strings.chatSpeakerYou,
+      assistant: strings.assistant,
+    );
+    if (text.isEmpty) {
+      _showChatFeedback(strings.nothingToShare);
+      return;
+    }
+    const channel = MethodChannel('smartsave/chat_share');
+    var shared = false;
+    try {
+      shared = await channel.invokeMethod<bool>('shareText', text) ?? false;
+    } on MissingPluginException {
+      // Platforms without a native share bridge can copy the selected text.
+    } on PlatformException {
+      // The share presentation failed. Offer the same explicit fallback.
+    }
+    if (!mounted ||
+        shared ||
+        !identical(ref.read(aiConversationsProvider), conversations)) {
+      return;
+    }
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.shareChat),
+        content: Text(strings.copyChatFallback),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(strings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(strings.copyChat),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        copy != true ||
+        !identical(ref.read(aiConversationsProvider), conversations)) {
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) _showChatFeedback(strings.chatCopied);
+    } on PlatformException {
+      if (mounted) _showChatFeedback(strings.chatChangeFailed);
+    }
   }
 
   void _toggleMode() {
@@ -410,10 +539,10 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                     icon: const Icon(Icons.delete_outline, size: 16),
                     onPressed: conversations.busy
                         ? null
-                        : () {
-                            conversations.delete(entry.key);
-                            setState(() => _lastError = null);
-                          },
+                        : () => _confirmConversationEdit(
+                            delete: true,
+                            id: entry.key,
+                          ),
                   ),
                   onTap: conversations.busy
                       ? null
@@ -433,6 +562,10 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
   Widget build(BuildContext context) {
     final conversations = ref.watch(aiConversationsProvider);
     final messages = conversations.messages;
+    final route = ModalRoute.of(context);
+    final isPushed = route?.impliesAppBarDismissal == true;
+    final fromHome =
+        route?.isFirst == true && ref.watch(homeShortcutTabProvider) == 2;
     final waitingForFirstChunk = _isStreaming && _lastError == null;
     final isConnected = _backendStatus == BackendStatus.connected;
     final isChecking = _backendStatus == BackendStatus.checking;
@@ -498,89 +631,62 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
             ),
           ],
         ),
-        leading: IconButton(
-          tooltip: context.l10n.conversationHistory,
-          icon: const Icon(Icons.history_rounded, size: 21),
-          onPressed: _openHistory,
+        leadingWidth: isPushed || fromHome ? 96 : null,
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isPushed)
+              const BackButton()
+            else if (fromHome)
+              BackButton(onPressed: () => selectMainTab(ref, 0)),
+            IconButton(
+              tooltip: context.l10n.conversationHistory,
+              icon: const Icon(Icons.history_rounded, size: 21),
+              onPressed: _openHistory,
+            ),
+          ],
         ),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: context.l10n.assistantFeature,
-            onSelected: (value) {
-              final page = switch (value) {
-                'investment' => const InvestmentIntelligenceScreen(),
-                'advice' => const RecommendationsScreen(),
-                'thesis' =>
-                  const InvestmentIntelligenceScreen(), // Will navigate to thesis tab
-                'liquidity' =>
-                  const InvestmentIntelligenceScreen(), // Will navigate to liquidity tab
-                'ripple' =>
-                  const InvestmentIntelligenceScreen(), // Will navigate to ripple tab
-                _ => const InvestmentIntelligenceScreen(),
-              };
-              _openFeature(page);
+          PopupMenuButton<_ChatAction>(
+            tooltip: context.l10n.chatActions,
+            onSelected: (action) {
+              switch (action) {
+                case _ChatAction.newChat:
+                  _startNewConversation();
+                case _ChatAction.share:
+                  unawaited(_shareConversation());
+                case _ChatAction.clear:
+                  unawaited(_confirmConversationEdit(delete: false));
+                case _ChatAction.delete:
+                  unawaited(_confirmConversationEdit(delete: true));
+              }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'investment',
-                child: Row(
-                  children: [
-                    Icon(Icons.psychology_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text(context.l10n.investmentIntelligence),
-                  ],
+              for (final (action, icon, label) in [
+                (_ChatAction.newChat, Icons.add, context.l10n.newChat),
+                (_ChatAction.share, Icons.ios_share, context.l10n.shareChat),
+                (
+                  _ChatAction.clear,
+                  Icons.cleaning_services_outlined,
+                  context.l10n.clearChat,
                 ),
-              ),
-              PopupMenuItem(
-                value: 'thesis',
-                child: Row(
-                  children: [
-                    Icon(Icons.description_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text(context.l10n.thesisReview),
-                  ],
+                (
+                  _ChatAction.delete,
+                  Icons.delete_outline,
+                  context.l10n.deleteChat,
                 ),
-              ),
-              PopupMenuItem(
-                value: 'liquidity',
-                child: Row(
-                  children: [
-                    Icon(Icons.waves_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text(context.l10n.liquidityAnalysis),
-                  ],
+              ])
+                PopupMenuItem(
+                  value: action,
+                  enabled: conversations.ready && !conversations.busy,
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 18),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(label)),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: 'ripple',
-                child: Row(
-                  children: [
-                    Icon(Icons.timeline_outlined, size: 18),
-                    SizedBox(width: 8),
-                    Text(context.l10n.economicRipple),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'advice',
-                child: Row(
-                  children: [
-                    Icon(Icons.lightbulb_outline, size: 18),
-                    SizedBox(width: 8),
-                    Text(context.l10n.recommendations),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'clear',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline, size: 18),
-                    SizedBox(width: 8),
-                    Text(context.l10n.clearConversation),
-                  ],
-                ),
-              ),
             ],
           ),
         ],
@@ -626,7 +732,10 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
                           );
                         }
                         return messages.isEmpty && !_showModeSelector
-                            ? _EmptyState(onClear: _clearConversation)
+                            ? _EmptyState(
+                                onShowModes: () =>
+                                    setState(() => _showModeSelector = true),
+                              )
                             : ListView.builder(
                                 controller: _scrollController,
                                 padding: const EdgeInsets.fromLTRB(
@@ -917,8 +1026,8 @@ class _QuickActionChip extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onClear});
-  final VoidCallback onClear;
+  const _EmptyState({required this.onShowModes});
+  final VoidCallback onShowModes;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -937,7 +1046,7 @@ class _EmptyState extends StatelessWidget {
       ),
       const SizedBox(height: 20),
       OutlinedButton.icon(
-        onPressed: onClear,
+        onPressed: onShowModes,
         icon: const Icon(Icons.refresh, size: 16),
         label: Text(context.l10n.showModeSelector),
       ),

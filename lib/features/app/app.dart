@@ -616,7 +616,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       canPop: selected == 0 || Navigator.of(context).canPop(),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && selected != 0) {
-          ref.read(selectedTabIndexProvider.notifier).state = 0;
+          selectMainTab(ref, 0);
         }
       },
       child: Scaffold(
@@ -627,8 +627,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             ? null
             : AppNavigationBar(
                 selectedIndex: selected,
-                onSelected: (index) =>
-                    ref.read(selectedTabIndexProvider.notifier).state = index,
+                onSelected: (index) => selectMainTab(ref, index),
                 destinations: [
                   for (var i = 0; i < tabs.length; i++)
                     (

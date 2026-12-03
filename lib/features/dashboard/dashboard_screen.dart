@@ -28,8 +28,6 @@ class DashboardScreen extends ConsumerWidget {
     }
   }
 
-  void _push(BuildContext context, Widget screen) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -121,7 +119,7 @@ class DashboardScreen extends ConsumerWidget {
                       onSpending: () =>
                           _push(context, const SpendingAnalyticsScreen()),
                       onInvest: () =>
-                          ref.read(selectedTabIndexProvider.notifier).state = 3,
+                          selectMainTab(ref, 3, fromHome: true),
                     ),
                     const SizedBox(height: 24),
                     const _QuickActionsGrid(),
@@ -357,8 +355,6 @@ class _BalanceOverview extends StatelessWidget {
 class _QuickActionsGrid extends ConsumerWidget {
   const _QuickActionsGrid();
 
-  void _push(BuildContext context, Widget page) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   void _openThesisAutopsy(BuildContext context) {
     _push(context, InvestmentIntelligenceScreen(initialTab: 1));
@@ -379,21 +375,21 @@ class _QuickActionsGrid extends ConsumerWidget {
         icon: Icons.auto_awesome,
         label: context.l10n.beginInvesting,
         description: context.l10n.aiGuidedWorkflow,
-        onTap: () => ref.read(selectedTabIndexProvider.notifier).state = 2,
+        onTap: () => selectMainTab(ref, 2, fromHome: true),
       ),
       _QuickActionItem(
         icon: Icons.savings_outlined,
         label: context.l10n.deposit,
         warm: true,
         description: context.l10n.openOrAddDeposit,
-        onTap: () => ref.read(selectedTabIndexProvider.notifier).state = 1,
+        onTap: () => selectMainTab(ref, 1, fromHome: true),
       ),
       _QuickActionItem(
         icon: Icons.trending_up,
         label: context.l10n.opportunities,
         accent: context.colors.action,
         description: context.l10n.stocksBondsOpportunities,
-        onTap: () => ref.read(selectedTabIndexProvider.notifier).state = 3,
+        onTap: () => selectMainTab(ref, 3, fromHome: true),
       ),
       _QuickActionItem(
         icon: Icons.description_outlined,
@@ -903,4 +899,7 @@ class _TransactionsTabContent extends ConsumerWidget {
 
 String _time(DateTime value) => '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 
-void _push(BuildContext context, Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+void _push(BuildContext context, Widget screen) {
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+}

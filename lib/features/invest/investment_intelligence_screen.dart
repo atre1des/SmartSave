@@ -1,4 +1,5 @@
 import '../../l10n/app_locale.dart';
+import '../advice/ai_assistant_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,11 +107,7 @@ class _AIBeginnerTab extends ConsumerWidget {
       // Open AI Assistant
       RecordGroup(
         color: context.colors.emphasis,
-        onTap: () {
-          Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(builder: (_) => const _AIAssistantScreenRoute()),
-          );
-        },
+        onTap: () => openInvestmentAssistant(context),
         child: Row(
           children: [
             Icon(Icons.auto_awesome, color: context.colors.progress, size: 24),
@@ -213,17 +210,6 @@ class _TopicCard extends StatelessWidget {
       onTap: onTap,
     ),
   );
-}
-
-class _AIAssistantScreenRoute extends StatelessWidget {
-  const _AIAssistantScreenRoute();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: Text('AI Assistant - to be implemented')),
-    );
-  }
 }
 
 class _ThesisOverview {

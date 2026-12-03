@@ -63,3 +63,11 @@ final authStatusProvider = Provider<AuthStatus>((ref) {
 
 /// Provider for the currently selected main tab (Home=0, Deposits=1, AI=2, Invest=3, My Account=4)
 final selectedTabIndexProvider = StateProvider<int>((ref) => 0);
+
+/// A tab opened from one of Home's shortcuts rather than from the tab bar.
+final homeShortcutTabProvider = StateProvider<int?>((ref) => null);
+
+void selectMainTab(WidgetRef ref, int tab, {bool fromHome = false}) {
+  ref.read(homeShortcutTabProvider.notifier).state = fromHome ? tab : null;
+  ref.read(selectedTabIndexProvider.notifier).state = tab;
+}

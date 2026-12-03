@@ -36,7 +36,10 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
         .toList();
     return Scaffold(
       appBar: EditorialHeader(
-        leading: Navigator.of(context).canPop() ? BackButton() : null,
+        leading: ModalRoute.of(context)?.isFirst == true &&
+                ref.watch(homeShortcutTabProvider) == 1
+            ? BackButton(onPressed: () => selectMainTab(ref, 0))
+            : null,
         title: Text(context.l10n.deposits),
       ),
       body: SafeArea(

@@ -115,7 +115,8 @@ void main() {
             tester.widget<InvestmentIntelligenceScreen>(screen).initialTab,
             index,
           );
-          Navigator.of(tester.element(screen)).pop();
+          expect(find.byType(BackButton), findsOneWidget);
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
         }
       }
