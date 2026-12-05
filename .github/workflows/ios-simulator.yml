@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   # Bootstrap the first run while this workflow lives off the default branch.
   push:
-    branches: [stage-11/ios-cloud-build]
+    branches: [stage-11/ios-cloud-build, capstone/final-integration]
 
 permissions:
   contents: read

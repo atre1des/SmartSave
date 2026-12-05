@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [main, development, experimental/ui-v2, experimental/ui-v3-liquid-glass]
+    branches: [main, development, experimental/ui-v2, experimental/ui-v3-liquid-glass, capstone/final-integration]
   pull_request:
     branches: [main, development]
 
