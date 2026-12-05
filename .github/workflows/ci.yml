@@ -97,7 +97,24 @@ jobs:
         run: flutter pub get
 
       - name: Build Android debug APK
-        run: flutter build apk --debug
+        env:
+          SMARTSAVE_BACKEND_URL: ${{ vars.SMARTSAVE_BACKEND_URL || 'https://smartsave-sl61.onrender.com' }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/capstone/final-integration ]]; then
+            python3 - <<'PYTHON'
+          import os
+          from urllib.parse import urlsplit
+
+          url = urlsplit(os.environ["SMARTSAVE_BACKEND_URL"])
+          if (url.scheme != "https" or not url.hostname or
+              url.username is not None or url.password is not None or
+              url.query or url.fragment or url.path not in ("", "/")):
+              raise SystemExit("SMARTSAVE_BACKEND_URL must be a public HTTPS origin.")
+          PYTHON
+            flutter build apk --debug --dart-define="SMARTSAVE_BACKEND_URL=$SMARTSAVE_BACKEND_URL"
+          else
+            flutter build apk --debug
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
