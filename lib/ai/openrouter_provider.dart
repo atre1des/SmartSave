@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'config.dart';
 import 'models.dart';
 
 /// Result of an AI request
@@ -48,14 +49,18 @@ class OpenRouterProvider {
     ),
   );
 
-  /// Get the default backend URL based on platform
+  /// Get the default backend URL based on build mode and platform
   static String _getDefaultBackendUrl() {
     const configured = String.fromEnvironment('SMARTSAVE_BACKEND_URL');
     if (configured.isNotEmpty) return configured;
 
-    // For Android emulator, use 10.0.2.2 to reach host machine
-    // For iOS simulator, use localhost
-    // For web/desktop, use localhost
+    // Release and profile mobile builds default to the hosted HTTPS proxy.
+    if (!kDebugMode) {
+      return AIConfig.hostedProxyUrl;
+    }
+
+    // For Android emulator in debug mode, use 10.0.2.2 to reach host machine
+    // For iOS simulator/web/desktop in debug mode, use localhost
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3001';
     }

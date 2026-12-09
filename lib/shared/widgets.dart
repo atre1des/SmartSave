@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_locale.dart';
 import 'theme.dart';
 import 'glass.dart';
 
@@ -702,4 +703,41 @@ class EditorSheet extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Reusable educational disclaimer banner shown on all investment and deposit screens.
+class EducationalDisclaimerBanner extends StatelessWidget {
+  const EducationalDisclaimerBanner({super.key, this.text});
+
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedText = text ?? context.l10n.investEducationalDisclaimer;
+    return RecordGroup(
+      color: context.colors.noticeSurface,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline,
+            size: 18,
+            color: context.colors.warning,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              resolvedText,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.35,
+                color: context.colors.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

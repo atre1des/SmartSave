@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../advice/ai_assistant_screen.dart';
+import '../profile/risk_quiz_screen.dart';
 import 'invest_screen.dart';
 
 class StocksScreen extends ConsumerStatefulWidget {
@@ -67,6 +68,7 @@ class _StocksScreenState extends ConsumerState<StocksScreen> {
                 children: [
                   // Risk profile badge
                   RecordGroup(
+                    onTap: () => _push(context, const RiskQuizScreen()),
                     color: context.colors.subtleSurface,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     child: Row(
@@ -75,10 +77,11 @@ class _StocksScreenState extends ConsumerState<StocksScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Risk profile: ${ref.watch(authServiceProvider).getRiskProfile() ?? 'moderate'} · Kazakhstan',
+                            'Risk profile: ${ref.watch(authServiceProvider).getRiskProfile() ?? 'moderate'} · ${context.l10n.reviewRiskProfile}',
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ),
+                        Icon(Icons.chevron_right, size: 18, color: context.colors.muted),
                       ],
                     ),
                   ),
@@ -87,24 +90,8 @@ class _StocksScreenState extends ConsumerState<StocksScreen> {
                   SectionHeading(context.l10n.availableStocks),
                   const SizedBox(height: 8),
 
-                  // Disclaimer
-                  RecordGroup(
-                    color: context.colors.noticeSurface,
-                    padding: EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Icon(Icons.info_outline, color: context.colors.warning, size: 18),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            context.l10n.sampleStockNotice,
-                            style: TextStyle(fontSize: 11),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                  const EducationalDisclaimerBanner(),
+                  const SizedBox(height: 10),
 
                   for (final stock in _stocks)
                     Padding(

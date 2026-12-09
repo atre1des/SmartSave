@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/finance_repository.dart';
 import '../../data/investment_analysis.dart';
 import '../../data/investment_models.dart';
+import '../../data/metrics_service.dart';
 import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
@@ -49,6 +50,8 @@ class _AIBeginnerTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
     children: [
+      const EducationalDisclaimerBanner(),
+      const SizedBox(height: 12),
       Text(
         context.l10n.learnInvest,
         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -320,6 +323,8 @@ class _ThesisTabState extends ConsumerState<_ThesisTab> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
+          const EducationalDisclaimerBanner(),
+          const SizedBox(height: 12),
           const _SourceBanner(),
           const SizedBox(height: 16),
           Row(
@@ -577,6 +582,7 @@ class _ThesisFormScreenState extends ConsumerState<_ThesisFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     final now = DateTime.now();
+    final isNew = widget.thesis == null;
     await ref
         .read(financeRepositoryProvider)
         .saveInvestmentThesis(
@@ -597,6 +603,11 @@ class _ThesisFormScreenState extends ConsumerState<_ThesisFormScreen> {
             updatedAt: now,
           ),
         );
+    if (isNew) {
+      await MetricsService(
+        ref.read(financeRepositoryProvider),
+      ).record(PilotMetricEvent.thesisCreated);
+    }
     if (mounted) Navigator.pop(context);
   }
 
@@ -766,6 +777,7 @@ class _ThesisDetailScreenState extends ConsumerState<_ThesisDetailScreen> {
   Future<void> _assess(List<ThesisCondition> conditions) async {
     final assessment = analyzeThesis(widget.thesis, conditions);
     await _repository.saveThesisAssessment(assessment);
+    await MetricsService(_repository).record(PilotMetricEvent.assessmentCompleted);
     if (mounted) {
       _refresh();
       showMessage(context, 'Assessment saved to history.');
@@ -808,6 +820,8 @@ class _ThesisDetailScreenState extends ConsumerState<_ThesisDetailScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             children: [
+              const EducationalDisclaimerBanner(),
+              const SizedBox(height: 12),
               Text(
                 widget.thesis.securityName,
                 style: Theme.of(context).textTheme.headlineMedium,
@@ -1329,6 +1343,8 @@ class _LiquidityTabState extends ConsumerState<_LiquidityTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       children: [
+        const EducationalDisclaimerBanner(),
+        const SizedBox(height: 12),
         Text(
           context.l10n.testLiquidity,
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -1338,7 +1354,21 @@ class _LiquidityTabState extends ConsumerState<_LiquidityTab> {
           context.l10n.noLiveLiquidity,
           style: TextStyle(color: context.colors.muted, fontSize: 11),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() {
+              _order.text = '2500';
+              _volume.text = '50000';
+              _participation = 10;
+              _source.text = 'KASE historical average (sample)';
+            }),
+            icon: const Icon(Icons.playlist_add_check_outlined, size: 18),
+            label: Text(context.l10n.loadSampleScenario),
+          ),
+        ),
+        const SizedBox(height: 12),
         FutureBuilder<List<InvestmentThesis>>(
           future: _theses,
           builder: (context, snapshot) {
@@ -1506,6 +1536,40 @@ class _RippleTabState extends ConsumerState<_RippleTab> {
     if (mounted) _refresh();
   }
 
+  Future<void> _loadSampleScenario() async {
+    final repo = ref.read(financeRepositoryProvider);
+    final existing = await repo.portfolioHoldings();
+    if (existing.isEmpty) {
+      await repo.savePortfolioHolding(
+        const PortfolioHolding(
+          securityName: 'Halyk Bank',
+          ticker: 'HSBK',
+          marketValueKzt: 350000,
+          fxSensitivityPctPerPct: 0.15,
+          oilSensitivityPctPerPct: 0.10,
+          rateSensitivityPctPerPoint: 0.80,
+        ),
+      );
+      await repo.savePortfolioHolding(
+        const PortfolioHolding(
+          securityName: 'Kazatomprom',
+          ticker: 'KZAP',
+          marketValueKzt: 250000,
+          fxSensitivityPctPerPct: 0.65,
+          oilSensitivityPctPerPct: 0.05,
+          rateSensitivityPctPerPoint: -0.25,
+        ),
+      );
+    }
+    setState(() {
+      _scenario = EconomicScenario.tengeDepreciation;
+      _magnitude = 10;
+    });
+    await _saveSetting('scenario_type', _scenario.name);
+    await _saveSetting('scenario_magnitude', '10.0');
+    if (mounted) _refresh();
+  }
+
   @override
   Widget build(
     BuildContext context,
@@ -1544,6 +1608,8 @@ class _RippleTabState extends ConsumerState<_RippleTab> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
+          const EducationalDisclaimerBanner(),
+          const SizedBox(height: 12),
           Text(
             context.l10n.macroIntro,
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -1558,8 +1624,14 @@ class _RippleTabState extends ConsumerState<_RippleTab> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
+            runSpacing: 4,
             children: [
               SectionHeading(context.l10n.portfolioHoldings),
+              TextButton.icon(
+                onPressed: _loadSampleScenario,
+                icon: const Icon(Icons.playlist_add_check_outlined, size: 18),
+                label: Text(context.l10n.loadSampleScenario),
+              ),
               TextButton.icon(
                 onPressed: _addHolding,
                 icon: const Icon(Icons.add),

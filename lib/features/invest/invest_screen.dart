@@ -17,7 +17,7 @@ class DepositRatesScreen extends ConsumerStatefulWidget {
 }
 
 class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
-  int _term = 3;
+  int? _term = 3;
   bool _topUp = false;
   bool _withdrawal = false;
   bool _compare = false;
@@ -27,10 +27,7 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
   Widget build(BuildContext context) {
     final finance = ref.watch(financeControllerProvider);
     final products = finance.products
-        .where(
-          (product) =>
-              product.termMonths == _term || product.termMonths < _term,
-        )
+        .where((product) => _term == null || product.termMonths <= _term!)
         .where((product) => !_topUp || product.topUp)
         .where((product) => !_withdrawal || product.withdrawal)
         .toList();
@@ -50,6 +47,38 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 children: [
+                  const EducationalDisclaimerBanner(),
+                  const SizedBox(height: 10),
+                  RecordGroup(
+                    color: context.colors.subtleSurface,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.update_outlined,
+                          size: 16,
+                          color: context.colors.muted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.l10n.depositSnapshotUpdated(
+                              finance.depositSnapshotDate,
+                            ),
+                            style: TextStyle(
+                              color: context.colors.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Text(
                     context.l10n.sampleDepositHeading,
                     style: TextStyle(color: context.colors.muted, fontSize: 11),
@@ -57,11 +86,13 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
                   const SizedBox(height: 13),
                   Wrap(
                     children: [
-                      for (final term in [3, 6, 12])
+                      for (final term in <int?>[3, 6, 12, null])
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: Pill(
-                            label: '$term months',
+                            label: term == null
+                                ? context.l10n.all
+                                : '$term months',
                             selected: _term == term,
                             onTap: () => setState(() => _term = term),
                           ),
@@ -279,6 +310,13 @@ class DepositDetailsScreen extends StatelessWidget {
                 LabeledValue(label: context.l10n.currency, value: 'Tenge (KZT)'),
                 const Divider(),
                 LabeledValue(
+                  label: context.l10n.monthlyCapitalizationLabel,
+                  value: product.capitalization
+                      ? context.l10n.yesLabel
+                      : context.l10n.noLabel,
+                ),
+                const Divider(),
+                LabeledValue(
                   label: context.l10n.guarantee,
                   value: 'KDIF, limits apply',
                 ),
@@ -296,8 +334,13 @@ class DepositDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'On 1 000 000 ₸ · about ${context.formatTenge(estimateSimpleInterest(principalTenge: 1000000, nominalRateBps: product.nominalRateBps, months: product.termMonths))} in ${product.termMonths} months (simple estimate).',
+                  'On 1 000 000 ₸ · ${context.l10n.simpleInterestLabel}: ${context.formatTenge(estimateSimpleInterest(principalTenge: 1000000, nominalRateBps: product.nominalRateBps, months: product.termMonths))} in ${product.termMonths} months.',
                   style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${context.l10n.compoundInterestLabel}: ${context.formatTenge(estimateCompoundInterest(principalTenge: 1000000, nominalRateBps: product.nominalRateBps, months: product.termMonths))}.',
+                  style: TextStyle(fontSize: 12, color: context.colors.muted),
                 ),
                 const SizedBox(height: 4),
                 TextButton(
@@ -377,19 +420,30 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
     final product = widget.product;
     final amount =
         int.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    final income = product == null
+    final simpleIncome = product == null
         ? 0
         : estimateSimpleInterest(
             principalTenge: amount,
             nominalRateBps: product.nominalRateBps,
             months: _term,
           );
+    final compoundIncome = product == null
+        ? 0
+        : estimateCompoundInterest(
+            principalTenge: amount,
+            nominalRateBps: product.nominalRateBps,
+            months: _term,
+          );
+    final primaryIncome =
+        (product?.capitalization ?? false) ? compoundIncome : simpleIncome;
     return Scaffold(
       appBar: EditorialHeader(title: Text(context.l10n.depositCalculator)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            const EducationalDisclaimerBanner(),
+            const SizedBox(height: 12),
             TextField(
               controller: _amount,
               keyboardType: TextInputType.number,
@@ -419,13 +473,26 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FinancialFigure('≈ ${context.formatTenge(income)}', label: context.l10n.estimatedIncome),
+                  FinancialFigure(
+                    '≈ ${context.formatTenge(primaryIncome)}',
+                    label: context.l10n.estimatedIncome,
+                  ),
                   Text(
-                    'in $_term months · nominal rate, no top-ups',
+                    'in $_term months · ${(product?.capitalization ?? false) ? context.l10n.compoundInterestLabel : context.l10n.simpleInterestLabel}',
                     style: TextStyle(
                       fontSize: 11,
                       color: context.colors.muted,
                     ),
+                  ),
+                  const Divider(height: 18),
+                  LabeledValue(
+                    label: context.l10n.simpleInterestLabel,
+                    value: context.formatTenge(simpleIncome),
+                  ),
+                  const SizedBox(height: 4),
+                  LabeledValue(
+                    label: context.l10n.compoundInterestLabel,
+                    value: context.formatTenge(compoundIncome),
                   ),
                 ],
               ),
@@ -575,6 +642,8 @@ class InvestScreen extends StatelessWidget {
             context.l10n.stocksForYouLower,
             style: Theme.of(context).textTheme.headlineLarge,
           ),
+          const SizedBox(height: 10),
+          const EducationalDisclaimerBanner(),
           const SizedBox(height: 10),
           RecordGroup(
             color: context.colors.emphasis,

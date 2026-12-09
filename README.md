@@ -23,23 +23,32 @@ npm --prefix backend ci
 
 Use a disposable Firebase project and test account for demonstrations. Materialize the approved project’s mobile configuration in `android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist`, matching your app identifiers. Enable email/password sign-in and provision Firestore with the reviewed rules in the isolated project through its authorized owner. Builds alone do not verify configured authentication or synchronization.
 
-The assistant proxy defaults to port 3001. It loads `backend/.env` relative to the server file. Run it with `npm --prefix backend start` and pass the device-reachable URL with `--dart-define=SMARTSAVE_BACKEND_URL=<url>` when running the app. Use trusted HTTPS for remote test endpoints. Set `FIREBASE_PROJECT_ID` for the test project and configure Firebase Admin through Application Default Credentials where required. Provide `OPENROUTER_API_KEY` through the backend environment or an untracked local `backend/.env`. Set an allowed free model with `OPENROUTER_MODEL` on the proxy. The Android emulator defaults to `http://10.0.2.2:3001` in debug builds. The **Proxy reachable** label reflects `/health` liveness. To verify live AI, send a prompt from a signed-in disposable account and confirm a streamed reply. Keep service account credentials, private keys, API tokens, exports, and backups out of Git. The app falls back to a labeled local helper when the proxy is unavailable. Keep production account deletion disabled.
+The assistant proxy defaults to port 3001 locally and uses `https://smartsave-sl61.onrender.com` as the hosted HTTPS default in release builds. It loads `backend/.env` relative to the server file. Run it locally with `npm --prefix backend start` and optionally override the backend endpoint with `--dart-define=SMARTSAVE_BACKEND_URL=<url>` when running the app. Use trusted HTTPS for remote test endpoints. Set `FIREBASE_PROJECT_ID` for the test project and configure Firebase Admin through Application Default Credentials where required. Provide `OPENROUTER_API_KEY` through the backend environment or an untracked local `backend/.env`. Set an allowed free model with `OPENROUTER_MODEL` on the proxy. The Android emulator defaults to `http://10.0.2.2:3001` in debug builds. The **Proxy reachable** label reflects `/health` liveness. To verify live AI, send a prompt from a signed-in disposable account and confirm a streamed reply. Keep service account credentials, private keys, API tokens, exports, and backups out of Git. The app falls back to a labeled local helper when the proxy is unavailable. Keep `SMARTSAVE_ENABLE_ACCOUNT_DELETION=false` in production unless explicitly enabling isolated capstone account deletion tests.
+
+### Demo Data & Deposit Snapshot
+
+- Bank rate-card samples live in `assets/data/deposits_snapshot.json` (snapshot date `2026-12-09`, mirrored in `lib/data/deposits_snapshot.dart`), with both simple interest and monthly capitalization (`estimateCompoundInterest`) formulas in `lib/data/financial_math.dart`.
+- Reset or populate the deterministic Capstone demo dataset (36 KZT transactions, 3 budgets, 2 goals including the 180,000 KZT Laptop goal, 2 investment theses `HSBK` & `AIRA` with 4 conditions and dated evidence each, 2 holdings, and starter AI chat) in one step from **My Account → Load Capstone demo dataset** or via CLI:
+  ```sh
+  flutter test tool/reset_demo_data.dart
+  ```
+- Consent-gated anonymous KPI counters are implemented in `lib/data/metrics_service.dart` and inspectable under **Privacy & Data**.
 
 ## Verification
 
 ```sh
 flutter analyze --no-pub
 flutter test --coverage
-node --test backend/test/server.test.mjs
+node --test backend/test/server.test.mjs backend/test/runtime_config.test.mjs
 firebase emulators:exec --project demo-smartsave-rules --only firestore 'node --test backend/test/firestore.rules.test.mjs'
 firebase emulators:exec --project demo-smartsave-stage6 --only auth,firestore 'node --test backend/test/firebase.lifecycle.integration.mjs'
 gitleaks git --config .gitleaks.toml --redact
 git diff --check
-flutter build apk --debug
+flutter build apk --release --dart-define=SMARTSAVE_BACKEND_URL=https://smartsave-sl61.onrender.com
 flutter build ios --release --no-codesign
 ```
 
-Use Firebase CLI 15.11.0 and Java 21 for the emulators. The iOS command runs on macOS. Emulator tests exercise Firebase rules and lifecycle; device verification uses the separate integration tests.
+Current automated suite totals: **101** Flutter unit/widget tests (58.7% line coverage), **31** backend Node.js tests (`server.test.mjs` + `runtime_config.test.mjs`), **9** Firestore rules emulator tests, and **1** Auth/Firestore lifecycle emulator test (**142 automated tests** total). Use Firebase CLI 15.11.0 and Java 21 for the emulators. The iOS command runs on macOS. Emulator tests exercise Firebase rules and lifecycle; device verification uses the separate integration tests.
 
 - [Final demo guide](docs/FINAL_DEMO_GUIDE.md)
 - [Submission and release verification checklist](docs/FINAL_SUBMISSION_CHECKLIST.md)

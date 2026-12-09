@@ -9,12 +9,13 @@ import '../../data/financial_math.dart';
 import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
-import '../app/demo_flow_screens.dart';
+import '../app/demo_flow_screens.dart' hide RiskQuizScreen;
 import '../goals/goals_screen.dart';
 import '../invest/investment_intelligence_screen.dart';
 import '../invest/invest_screen.dart';
 import 'account_avatar.dart';
 import 'profile_screen.dart';
+import 'risk_quiz_screen.dart';
 
 class MyAccountScreen extends ConsumerWidget {
   const MyAccountScreen({super.key});
@@ -124,6 +125,48 @@ class MyAccountScreen extends ConsumerWidget {
                           subtitle: context.l10n.supportFaq,
                           icon: Icons.help_outline,
                           onTap: () => _push(context, const HelpScreen()),
+                        ),
+                        const Divider(height: 1),
+                        _SettingRow(
+                          title: context.l10n.capstoneDemoDataTitle,
+                          subtitle: context.l10n.capstoneDemoDataSubtitle,
+                          icon: Icons.restart_alt_outlined,
+                          onTap: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: Text(
+                                  context.l10n.capstoneDemoDataTitle,
+                                ),
+                                content: Text(
+                                  context.l10n.capstoneDemoDataConfirm,
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, false),
+                                    child: Text(context.l10n.cancel),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, true),
+                                    child: Text(context.l10n.continueLabel),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true && context.mounted) {
+                              await ref
+                                  .read(financeControllerProvider)
+                                  .resetToCapstoneDemoData();
+                              if (context.mounted) {
+                                showMessage(
+                                  context,
+                                  context.l10n.capstoneDemoDataLoaded,
+                                );
+                              }
+                            }
+                          },
                         ),
                       ],
                     ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_locale.dart';
 
+import '../../data/metrics_service.dart';
 import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/appearance.dart';
@@ -244,6 +245,48 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
   bool _personalAdvice = true;
   bool _analytics = false;
   bool _working = false;
+  Map<String, Object?>? _metricsSnapshot;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMetricsState();
+  }
+
+  MetricsService? _maybeMetricsService() {
+    try {
+      return MetricsService(ref.read(financeRepositoryProvider));
+    } on StateError {
+      return null;
+    }
+  }
+
+  Future<void> _loadMetricsState() async {
+    final service = _maybeMetricsService();
+    if (service == null) return;
+    final snapshot = await service.snapshot();
+    if (!mounted) return;
+    setState(() {
+      _analytics = snapshot['consentEnabled'] == true;
+      _metricsSnapshot = snapshot;
+    });
+  }
+
+  Future<void> _toggleAnalytics(bool value) async {
+    setState(() => _analytics = value);
+    final service = _maybeMetricsService();
+    if (service == null) return;
+    await service.setConsentEnabled(value);
+    await _loadMetricsState();
+  }
+
+  Future<void> _copyMetricsJson() async {
+    final service = _maybeMetricsService();
+    if (service == null) return;
+    final json = await service.exportJson();
+    await Clipboard.setData(ClipboardData(text: json));
+    if (mounted) showMessage(context, context.l10n.pilotMetricsCopied);
+  }
 
   Future<void> _export() async {
     final auth = ref.read(authServiceProvider);
@@ -294,30 +337,122 @@ class _PrivacyDataScreenState extends ConsumerState<PrivacyDataScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: EditorialHeader(title: Text(context.l10n.privacyData)), body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
-    SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(context.l10n.personalAdviceConsent), subtitle: Text(context.l10n.neededForAdvice, style: TextStyle(fontSize: 12, color: context.colors.muted)), value: _personalAdvice, onChanged: (value) => setState(() => _personalAdvice = value)),
-    SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(context.l10n.shareStats), subtitle: Text(context.l10n.improvesApp, style: TextStyle(fontSize: 12, color: context.colors.muted)), value: _analytics, onChanged: (value) => setState(() => _analytics = value)),
-    const SizedBox(height: 12), RecordGroup(color: context.colors.subtleSurface, child: Text(context.l10n.privacyDisclosure, style: TextStyle(fontSize: 12))),
-    const SizedBox(height: 12),
-    OutlinedButton(onPressed: _working ? null : _export, child: Text(context.l10n.exportData)),
-    OutlinedButton(
-      onPressed: _working ? null : () => ref.read(syncRequestProvider.notifier).state++,
-      child: Text(context.l10n.syncRecords),
-    ),
-    Consumer(builder: (context, ref, _) {
-      final status = ref.watch(syncStatusMessageProvider);
-      final strings = context.l10n;
-      return switch (status) {
-        SyncNotice.syncing => Text(strings.syncInProgress),
-        SyncNotice.conflicts => Text(strings.syncConflicts),
-        SyncNotice.unavailable => Text(strings.syncUnavailable),
-        SyncNotice.complete => Text(strings.syncDone),
-        null => const SizedBox.shrink(),
-      };
-    }),
-    OutlinedButton(onPressed: _working ? null : _showLegacyRecovery, child: Text(context.l10n.recoverLegacy)),
-    const SizedBox(height: 8), TextButton(onPressed: () => _push(context, const DeleteAccountScreen()), child: Text(context.l10n.deleteAccount, style: TextStyle(color: context.colors.error))),
-  ])));
+  Widget build(BuildContext context) {
+    final counts =
+        (_metricsSnapshot?['counts'] as Map<String, int>?) ?? const {};
+    return Scaffold(
+      appBar: EditorialHeader(title: Text(context.l10n.privacyData)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.personalAdviceConsent),
+              subtitle: Text(
+                context.l10n.neededForAdvice,
+                style: TextStyle(fontSize: 12, color: context.colors.muted),
+              ),
+              value: _personalAdvice,
+              onChanged: (value) => setState(() => _personalAdvice = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.pilotMetricsConsentLabel),
+              subtitle: Text(
+                context.l10n.pilotMetricsConsentSubtitle,
+                style: TextStyle(fontSize: 12, color: context.colors.muted),
+              ),
+              value: _analytics,
+              onChanged: _toggleAnalytics,
+            ),
+            const SizedBox(height: 12),
+            RecordGroup(
+              color: context.colors.subtleSurface,
+              child: Text(
+                context.l10n.privacyDisclosure,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _working ? null : _export,
+              child: Text(context.l10n.exportData),
+            ),
+            OutlinedButton(
+              onPressed: _working
+                  ? null
+                  : () => ref.read(syncRequestProvider.notifier).state++,
+              child: Text(context.l10n.syncRecords),
+            ),
+            Consumer(
+              builder: (context, ref, _) {
+                final status = ref.watch(syncStatusMessageProvider);
+                final strings = context.l10n;
+                return switch (status) {
+                  SyncNotice.syncing => Text(strings.syncInProgress),
+                  SyncNotice.conflicts => Text(strings.syncConflicts),
+                  SyncNotice.unavailable => Text(strings.syncUnavailable),
+                  SyncNotice.complete => Text(strings.syncDone),
+                  null => const SizedBox.shrink(),
+                };
+              },
+            ),
+            OutlinedButton(
+              onPressed: _working ? null : _showLegacyRecovery,
+              child: Text(context.l10n.recoverLegacy),
+            ),
+            const SizedBox(height: 10),
+            RecordGroup(
+              color: context.colors.noticeSurface,
+              child: Text(
+                context.l10n.aiPrivacyDataSummary,
+                style: const TextStyle(fontSize: 12, height: 1.35),
+              ),
+            ),
+            const SizedBox(height: 10),
+            RecordGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.pilotMetricsTitle,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'tx: ${counts[PilotMetricEvent.transactionCreated] ?? 0} · '
+                    'goals: ${counts[PilotMetricEvent.goalCreated] ?? 0} · '
+                    'theses: ${counts[PilotMetricEvent.thesisCreated] ?? 0} · '
+                    'assessments: ${counts[PilotMetricEvent.assessmentCompleted] ?? 0} · '
+                    'AI: ${counts[PilotMetricEvent.aiOpened] ?? 0}',
+                    style: TextStyle(fontSize: 11, color: context.colors.muted),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: _copyMetricsJson,
+                    icon: const Icon(Icons.copy_outlined, size: 16),
+                    label: Text(context.l10n.pilotMetricsExportLabel),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => _push(context, const DeleteAccountScreen()),
+              child: Text(
+                context.l10n.deleteAccount,
+                style: TextStyle(color: context.colors.error),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {

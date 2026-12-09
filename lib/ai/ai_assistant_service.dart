@@ -83,11 +83,14 @@ Response style:
 - Do not use headings for very short/simple responses
 - Do not over-format simple conversational answers''';
 
-    if (_mode == AssistantMode.beginner) {
-      return '$basePrompt\n\nThe user is NEW TO INVESTING. Explain all terms (deposits, shares, IPOs, bonds, diversification, liquidity, risk). Ask one or two questions at a time. Use analogies. Never assume knowledge. Use simple language with clear structure.';
-    } else {
-      return '$basePrompt\n\nThe user UNDERSTANDS INVESTING. Be concise and analytical. Focus on comparisons, scenarios, risk analysis, and thesis monitoring. Skip basic definitions unless asked. Use structured Markdown for clarity.';
-    }
+    return switch (_mode) {
+      AssistantMode.beginner =>
+        '$basePrompt\n\nThe user is NEW TO INVESTING. Explain all terms (deposits, shares, IPOs, bonds, diversification, liquidity, risk). Ask one or two questions at a time. Use analogies. Never assume knowledge. Use simple language with clear structure.',
+      AssistantMode.experienced =>
+        '$basePrompt\n\nThe user UNDERSTANDS INVESTING. Be concise and analytical. Focus on comparisons, scenarios, risk analysis, and thesis monitoring. Skip basic definitions unless asked. Use structured Markdown for clarity.',
+      AssistantMode.demoPresenter =>
+        '$basePrompt\n\nDEMO PRESENTER MODE: You are the SmartSave AI assistant presenting the app to university students and the capstone jury. Speak concisely (2–4 crisp sentences or short bullets). Ground every number strictly in the provided account context (demo transactions, budgets, savings goals, deposit cards, and theses). Explicitly state that SmartSave is educational, never promise returns, and firmly refuse any request to buy or sell shares because SmartSave has no brokerage integration or live trading.',
+    };
   }
 
   /// Builds financial context from user's saved data
@@ -191,7 +194,10 @@ Response style:
       prompt: prompt,
     );
 
-    final result = await _provider.sendMessage(messages: messages);
+    final result = await _provider.sendMessage(
+      messages: messages,
+      temperature: _mode == AssistantMode.demoPresenter ? 0.2 : 0.7,
+    );
 
     if (result.success && result.content != null) {
       return result.content!;
@@ -245,6 +251,7 @@ Response style:
       var receivedTerminal = false;
       await for (final chunk in _provider.sendMessageStream(
         messages: messages,
+        temperature: _mode == AssistantMode.demoPresenter ? 0.2 : 0.7,
       )) {
         receivedTerminal = chunk.isDone;
         yield chunk;
@@ -275,6 +282,9 @@ Response style:
     required bool offline,
   }) {
     final strings = assistantStrings(prompt, languageCode);
+    if (isTradeExecutionRequest(prompt)) {
+      return tradeExecutionRefusal(strings.localeName);
+    }
     final query = prompt.toLowerCase();
     final topic = switch (query) {
       _ when RegExp(r'budget|spend|шығын|бюджет|расход').hasMatch(query) =>

@@ -14,6 +14,7 @@ import '../../ai/conversations.dart';
 import '../../ai/models.dart';
 import '../../ai/openrouter_provider.dart';
 import '../../ai/streaming_markdown.dart';
+import '../../data/metrics_service.dart';
 import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/glass.dart';
@@ -112,10 +113,12 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
   void initState() {
     super.initState();
 
+    final repository = ref.read(financeRepositoryProvider);
     _assistantService = SmartSaveAIAssistantService(
-      ref.read(financeRepositoryProvider),
+      repository,
       provider: widget.provider,
     );
+    unawaited(MetricsService(repository).record(PilotMetricEvent.aiOpened));
     // Load saved mode from session
     _mode = ref.read(assistantModeProvider);
     // Check backend connectivity
@@ -420,14 +423,19 @@ class _AIAssistantScreenState extends ConsumerState<AIAssistantScreen> {
     }
   }
 
-  void _toggleMode() {
-    setState(() {
-      _mode = _mode == AssistantMode.beginner
-          ? AssistantMode.experienced
-          : AssistantMode.beginner;
-    });
+  void _setMode(AssistantMode mode) {
+    setState(() => _mode = mode);
     ref.read(assistantModeProvider.notifier).state = _mode;
     _assistantService!.setMode(_mode);
+  }
+
+  void _toggleMode() {
+    final next = switch (_mode) {
+      AssistantMode.beginner => AssistantMode.experienced,
+      AssistantMode.experienced => AssistantMode.demoPresenter,
+      AssistantMode.demoPresenter => AssistantMode.beginner,
+    };
+    _setMode(next);
   }
 
   void _openHistory() {
@@ -877,6 +885,16 @@ class _ModeSelector extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilterChip(
+            avatar: const Icon(Icons.slideshow_outlined, size: 16),
+            label: Text(context.l10n.demoPresenterModeLabel),
+            selected: currentMode == AssistantMode.demoPresenter,
+            onSelected: (_) => onToggle(),
+          ),
         ),
       ],
     ),
@@ -1345,9 +1363,14 @@ class _Composer extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           IconButton(
-            tooltip: mode == AssistantMode.beginner
-                ? '${context.l10n.switchMode} · ${context.l10n.beginnerMode}'
-                : '${context.l10n.switchMode} · ${context.l10n.experiencedMode}',
+            tooltip: switch (mode) {
+              AssistantMode.beginner =>
+                '${context.l10n.switchMode} · ${context.l10n.beginnerMode}',
+              AssistantMode.experienced =>
+                '${context.l10n.switchMode} · ${context.l10n.experiencedMode}',
+              AssistantMode.demoPresenter =>
+                '${context.l10n.switchMode} · ${context.l10n.demoPresenterModeLabel}',
+            },
             onPressed: onModeToggle,
             style: IconButton.styleFrom(
               backgroundColor: context.colors.accentSurface(
@@ -1355,9 +1378,11 @@ class _Composer extends StatelessWidget {
               ),
             ),
             icon: Icon(
-              mode == AssistantMode.beginner
-                  ? Icons.school_outlined
-                  : Icons.analytics_outlined,
+              switch (mode) {
+                AssistantMode.beginner => Icons.school_outlined,
+                AssistantMode.experienced => Icons.analytics_outlined,
+                AssistantMode.demoPresenter => Icons.slideshow_outlined,
+              },
               color: context.colors.action,
               size: 20,
             ),

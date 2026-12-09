@@ -45,7 +45,6 @@ export function runtimeConfig(env = process.env) {
     port,
     projectId,
     credential,
-    accountDeletionEnabled:
-      !production && env.SMARTSAVE_ENABLE_ACCOUNT_DELETION === 'true',
+    accountDeletionEnabled: env.SMARTSAVE_ENABLE_ACCOUNT_DELETION === 'true',
   };
 }

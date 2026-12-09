@@ -8,6 +8,7 @@ import '../../shared/theme.dart';
 import '../../shared/glass.dart';
 import '../../shared/widgets.dart';
 import '../advice/ai_assistant_screen.dart';
+import '../profile/risk_quiz_screen.dart';
 import 'investment_intelligence_screen.dart';
 import 'invest_screen.dart';
 import 'stocks_screen.dart';
@@ -65,7 +66,52 @@ class _InvestHubScreenState extends ConsumerState<InvestHubScreen> {
                       context.l10n.investExploreIntro,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 12),
+                    const EducationalDisclaimerBanner(),
+                    const SizedBox(height: 10),
+                    Builder(
+                      builder: (context) {
+                        final rawProfile =
+                            ref.watch(authServiceProvider).getRiskProfile() ??
+                            'moderate';
+                        final label =
+                            rawProfile[0].toUpperCase() +
+                            rawProfile.substring(1);
+                        return RecordGroup(
+                          onTap: () => _openFeature(const RiskQuizScreen()),
+                          color: context.colors.subtleSurface,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.shield_outlined,
+                                size: 18,
+                                color: context.colors.text,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${context.l10n.riskProfileHeader(label)} · ${context.l10n.reviewRiskProfile}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 18,
+                                color: context.colors.muted,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
                     RecordGroup(
                       padding: const EdgeInsets.all(4),
                       child: Row(

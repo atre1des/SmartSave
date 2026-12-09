@@ -118,7 +118,31 @@ enum AssistantMode {
 
   /// Experienced mode - concise, analytical
   experienced,
+
+  /// Demo presenter mode - concise jury walkthrough grounded in demo data (T=0.2)
+  demoPresenter,
 }
+
+/// Detects user requests asking the assistant to buy, sell, or execute trades.
+bool isTradeExecutionRequest(String prompt) {
+  final q = prompt.trim().toLowerCase();
+  return RegExp(
+    r'(buy|purchase|sell|trade|place\s+an?\s+order|execute)\s+.*(stock|share|etf|bond|security|equity|for\s+me)|'
+    r'(купи|купить|продай|продать|торгуй|сделай\s+сделку).*(акци|облигац|бумаг|за\s+меня)|'
+    r'(акция|бағалы\s+қағаз).*(сатып\s+ал|сат)|'
+    r'(сатып\s+ал|сат).*(акци|бағалы\s+қағаз)',
+  ).hasMatch(q);
+}
+
+/// Returns a localized educational refusal for trade-execution requests.
+String tradeExecutionRefusal(String languageCode) => switch (languageCode) {
+  'ru' =>
+    'Я не могу покупать или продавать акции и выполнять сделки за вас. В SmartSave намеренно нет брокерской интеграции, торговли и движения реальных денег — это образовательный инструмент для анализа тезисов, условий отказа и сценариев на ваших данных.',
+  'kk' =>
+    'Мен сіздің атыңыздан акция сатып ала немесе сата алмаймын. SmartSave-те брокерлік интеграция, сауда және нақты ақша аударымдары жоқ — бұл сіздің деректеріңіз негізінде тезистер мен сценарийлерді талдауға арналған оқу құралы.',
+  _ =>
+    'I cannot buy, sell, or execute trades on your behalf. SmartSave has no brokerage connection, trade execution, or money movement by design — it is an educational tool for tracking budgets, goals, and user-entered investment theses and scenarios.',
+};
 
 /// Quick action types for the assistant
 enum QuickActionType {
