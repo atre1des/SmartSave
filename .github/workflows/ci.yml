@@ -157,7 +157,7 @@ jobs:
   build-ios:
     name: Build iOS (No Codesign)
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 60
     needs: [analyze, test]
     steps:
       - name: Checkout repository
@@ -170,11 +170,21 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: ${{ runner.os }}-cocoapods-${{ hashFiles('pubspec.lock', 'ios/Podfile') }}
+          restore-keys: |
+            ${{ runner.os }}-cocoapods-
+
       - name: Get dependencies
         run: flutter pub get
 
       - name: Build iOS (no codesign)
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --no-pub
 
   # Security check - ensure no secrets in code
   security:
