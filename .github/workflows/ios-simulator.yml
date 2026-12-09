@@ -45,7 +45,7 @@ jobs:
   simulator:
     needs: flutter-checks
     name: Build and package unsigned simulator app
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       # This client endpoint is compiled into the app. Supply only a public HTTPS URL.

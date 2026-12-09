@@ -156,7 +156,7 @@ jobs:
   # iOS build (no codesign - for validation only)
   build-ios:
     name: Build iOS (No Codesign)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     needs: [analyze, test]
     steps:
