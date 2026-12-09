@@ -1,0 +1,86 @@
+{
+  "snapshotDate": "2026-12-09",
+  "baselineResearchDate": "2026-08-31",
+  "currency": "KZT",
+  "disclaimer": "Illustrative bank rate-card snapshot for educational comparison only. Not a live bank feed or financial advice. Verify current terms directly with each bank.",
+  "kdifNote": "KDIF guarantee limits per bank: up to 20M KZT for savings deposits, 10M KZT for other tenge deposits, and 5M KZT for foreign-currency deposits.",
+  "products": [
+    {
+      "bank": "Freedom Bank",
+      "product": "Стратегия",
+      "termMonths": 3,
+      "effectiveRateBps": 1950,
+      "nominalRateBps": 1791,
+      "topUp": false,
+      "withdrawal": false,
+      "capitalization": false,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    },
+    {
+      "bank": "Bereke Bank",
+      "product": "Bereke+",
+      "termMonths": 3,
+      "effectiveRateBps": 1950,
+      "nominalRateBps": 1791,
+      "topUp": true,
+      "withdrawal": false,
+      "capitalization": false,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    },
+    {
+      "bank": "Kaspi.kz",
+      "product": "Накопительный",
+      "termMonths": 3,
+      "effectiveRateBps": 1900,
+      "nominalRateBps": 1752,
+      "topUp": true,
+      "withdrawal": true,
+      "capitalization": false,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    },
+    {
+      "bank": "Eurasian Bank",
+      "product": "TURBO",
+      "termMonths": 3,
+      "effectiveRateBps": 1900,
+      "nominalRateBps": 1767,
+      "topUp": true,
+      "withdrawal": false,
+      "capitalization": true,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    },
+    {
+      "bank": "Bank CenterCredit",
+      "product": "Моя цель",
+      "termMonths": 6,
+      "effectiveRateBps": 1886,
+      "nominalRateBps": 1740,
+      "topUp": true,
+      "withdrawal": false,
+      "capitalization": true,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    },
+    {
+      "bank": "Bank RBK",
+      "product": "Grand",
+      "termMonths": 6,
+      "effectiveRateBps": 1600,
+      "nominalRateBps": 1490,
+      "topUp": false,
+      "withdrawal": false,
+      "capitalization": true,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    },
+    {
+      "bank": "ForteBank",
+      "product": "С частичным снятием",
+      "termMonths": 13,
+      "effectiveRateBps": 1572,
+      "nominalRateBps": 1460,
+      "topUp": true,
+      "withdrawal": true,
+      "capitalization": true,
+      "source": "Illustrative rate-card snapshot (2026-12-09)"
+    }
+  ]
+}
