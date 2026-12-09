@@ -10,8 +10,12 @@ import 'dart:io';
 /// All models below are verified free-tier models on OpenRouter ($0 input / $0 output).
 /// No paid models are configured. Never automatically switch to a paid model.
 class AIConfig {
-  /// Base URL for the backend proxy (used by Flutter to reach the backend)
+  /// Base URL for local development backend proxy
   static const String baseUrl = 'http://localhost:3001';
+
+  /// Default hosted HTTPS proxy URL used by release builds when
+  /// `--dart-define=SMARTSAVE_BACKEND_URL` is not explicitly set.
+  static const String hostedProxyUrl = 'https://smartsave-sl61.onrender.com';
 
   /// Default model to use (free tier model on OpenRouter).
   /// https://openrouter.ai/baidu/ernie-5.5-flash-preview:free

@@ -1,4 +1,5 @@
 import '../../l10n/app_locale.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,8 +8,55 @@ import '../../data/providers.dart';
 import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 
+/// Deterministic risk-profile score calculation (5..16).
+int calculateRiskScore(List<String?> answers) {
+  if (answers.length < 5) return 5;
+  var score = 0;
+  score += switch (answers[0]) {
+    'wait' => 1,
+    '1-3years' => 2,
+    '3-5years' => 3,
+    '5plus' => 4,
+    _ => 1,
+  };
+  score += switch (answers[1]) {
+    'none' => 1,
+    'some' => 2,
+    'experienced' => 3,
+    _ => 1,
+  };
+  score += switch (answers[2]) {
+    'sell' => 1,
+    'hold' => 2,
+    'buy' => 3,
+    _ => 1,
+  };
+  score += switch (answers[3]) {
+    'small' => 1,
+    'moderate' => 2,
+    'large' => 3,
+    _ => 1,
+  };
+  score += switch (answers[4]) {
+    'preserve' => 1,
+    'balance' => 2,
+    'growth' => 3,
+    _ => 1,
+  };
+  return score;
+}
+
+/// Maps numeric score to a risk profile identifier.
+String riskProfileFromScore(int score) {
+  if (score <= 7) return 'conservative';
+  if (score <= 11) return 'moderate';
+  return 'growth';
+}
+
 class RiskQuizScreen extends ConsumerStatefulWidget {
-  const RiskQuizScreen({super.key});
+  const RiskQuizScreen({super.key, this.startQuizDirectly = false});
+
+  final bool startQuizDirectly;
 
   @override
   ConsumerState<RiskQuizScreen> createState() => _RiskQuizScreenState();
@@ -17,47 +65,63 @@ class RiskQuizScreen extends ConsumerStatefulWidget {
 class _RiskQuizScreenState extends ConsumerState<RiskQuizScreen> {
   int _step = 0;
   final List<String?> _answers = List.filled(5, null);
+  late bool _showingResult;
+  String? _completedProfile;
+  int? _lastScore;
 
-  static const _questions = [
+  @override
+  void initState() {
+    super.initState();
+    final auth = ref.read(authServiceProvider);
+    final existing = auth.getRiskProfile();
+    if (!widget.startQuizDirectly && existing != null) {
+      _showingResult = true;
+      _completedProfile = existing;
+    } else {
+      _showingResult = false;
+    }
+  }
+
+  List<_QuizQuestion> _questions(AppLocalizations l10n) => [
     _QuizQuestion(
-      question: 'How long are you willing to invest without needing the money?',
+      question: l10n.riskQuizQ1,
       options: [
-        ('wait', 'Less than 1 year'),
-        ('1-3years', '1–3 years'),
-        ('3-5years', '3–5 years'),
-        ('5plus', 'More than 5 years'),
+        ('wait', l10n.riskQuizQ1O1),
+        ('1-3years', l10n.riskQuizQ1O2),
+        ('3-5years', l10n.riskQuizQ1O3),
+        ('5plus', l10n.riskQuizQ1O4),
       ],
     ),
     _QuizQuestion(
-      question: 'How would you describe your experience with investing?',
+      question: l10n.riskQuizQ2,
       options: [
-        ('none', 'None – this is new to me'),
-        ('some', 'Some – I understand the basics'),
-        ('experienced', 'Experienced – I actively invest'),
+        ('none', l10n.riskQuizQ2O1),
+        ('some', l10n.riskQuizQ2O2),
+        ('experienced', l10n.riskQuizQ2O3),
       ],
     ),
     _QuizQuestion(
-      question: 'If your investment dropped 15% in a month, what would you do?',
+      question: l10n.riskQuizQ3,
       options: [
-        ('sell', 'Sell immediately to avoid more loss'),
-        ('hold', 'Hold and wait for recovery'),
-        ('buy', 'Buy more at a lower price'),
+        ('sell', l10n.riskQuizQ3O1),
+        ('hold', l10n.riskQuizQ3O2),
+        ('buy', l10n.riskQuizQ3O3),
       ],
     ),
     _QuizQuestion(
-      question: 'What portion of your savings are you comfortable putting at risk?',
+      question: l10n.riskQuizQ4,
       options: [
-        ('small', 'A small amount (up to 10%)'),
-        ('moderate', 'A moderate amount (10–30%)'),
-        ('large', 'A significant amount (30%+)'),
+        ('small', l10n.riskQuizQ4O1),
+        ('moderate', l10n.riskQuizQ4O2),
+        ('large', l10n.riskQuizQ4O3),
       ],
     ),
     _QuizQuestion(
-      question: 'What is your primary goal for this money?',
+      question: l10n.riskQuizQ5,
       options: [
-        ('preserve', 'Preserve capital – I can\'t afford to lose it'),
-        ('balance', 'Balance of growth and stability'),
-        ('growth', 'Maximize growth – I accept higher risk'),
+        ('preserve', l10n.riskQuizQ5O1),
+        ('balance', l10n.riskQuizQ5O2),
+        ('growth', l10n.riskQuizQ5O3),
       ],
     ),
   ];
@@ -65,127 +129,204 @@ class _RiskQuizScreenState extends ConsumerState<RiskQuizScreen> {
   Future<void> _finish() async {
     if (_answers.any((a) => a == null)) return;
 
-    final profile = _calculateRiskProfile(_answers);
-    await ref.read(authServiceProvider).setRiskQuizComplete(true, profile: profile);
+    final score = calculateRiskScore(_answers);
+    final profile = riskProfileFromScore(score);
+    await ref
+        .read(authServiceProvider)
+        .setRiskQuizComplete(true, profile: profile);
 
     if (mounted) {
-      showMessage(context, 'Risk profile updated: ${profile[0].toUpperCase()}${profile.substring(1)} investor');
-      Navigator.pop(context);
+      setState(() {
+        _lastScore = score;
+        _completedProfile = profile;
+        _showingResult = true;
+      });
     }
   }
 
-  String _calculateRiskProfile(List<String?> answers) {
-    int score = 0;
-    // Time horizon
-    score += switch (answers[0]) { 'wait' => 1, '1-3years' => 2, '3-5years' => 3, '5plus' => 4, _ => 1 };
-    // Experience
-    score += switch (answers[1]) { 'none' => 1, 'some' => 2, 'experienced' => 3, _ => 1 };
-    // Reaction to loss
-    score += switch (answers[2]) { 'sell' => 1, 'hold' => 2, 'buy' => 3, _ => 1 };
-    // Risk allocation
-    score += switch (answers[3]) { 'small' => 1, 'moderate' => 2, 'large' => 3, _ => 1 };
-    // Goal
-    score += switch (answers[4]) { 'preserve' => 1, 'balance' => 2, 'growth' => 3, _ => 1 };
-
-    if (score <= 7) return 'conservative';
-    if (score <= 11) return 'moderate';
-    return 'growth';
+  void _restartQuiz() {
+    setState(() {
+      _step = 0;
+      for (var i = 0; i < _answers.length; i++) {
+        _answers[i] = null;
+      }
+      _showingResult = false;
+    });
   }
+
+  (String title, String description) _profileContent(
+    AppLocalizations l10n,
+    String profile,
+  ) => switch (profile) {
+    'conservative' => (
+      l10n.riskProfileConservativeTitle,
+      l10n.riskProfileConservativeDesc,
+    ),
+    'growth' => (
+      l10n.riskProfileGrowthTitle,
+      l10n.riskProfileGrowthDesc,
+    ),
+    _ => (
+      l10n.riskProfileModerateTitle,
+      l10n.riskProfileModerateDesc,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final question = _questions[_step];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.riskAssessment),
-        actions: [
-          TextButton(
-            onPressed: _finish,
-            child: Text(context.l10n.finish, style: TextStyle(color: AppColors.firefly)),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final l10n = context.l10n;
+    if (_showingResult) {
+      final profile = _completedProfile ?? 'moderate';
+      final (title, description) = _profileContent(l10n, profile);
+      return Scaffold(
+        appBar: EditorialHeader(title: Text(l10n.riskProfile)),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
             children: [
-              // Progress indicator
-              LinearProgressIndicator(
-                value: (_step + 1) / _questions.length,
-                color: AppColors.firefly,
-                backgroundColor: AppColors.mintLight,
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(3),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Question ${_step + 1} of ${_questions.length}',
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              Container(
-                height: 200,
-                decoration: BoxDecoration(
-                  color: AppColors.mintLight,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.shield_outlined,
-                    size: 80,
-                    color: AppColors.firefly,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Text(
-                question.question,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 24),
-              Column(
-                children: [
-                  for (final option in question.options)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _QuizOption(
-                        label: option.$2,
-                        value: option.$1,
-                        selected: _answers[_step] == option.$1,
-                        onTap: () => setState(() => _answers[_step] = option.$1),
+              const EducationalDisclaimerBanner(),
+              const SizedBox(height: 14),
+              RecordGroup(
+                color: context.colors.emphasis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.riskQuizResultTitle,
+                      style: TextStyle(
+                        color: context.colors.emphasisMuted,
+                        fontSize: 12,
                       ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  if (_step > 0)
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => setState(() => _step--),
-                        child: Text(context.l10n.back),
+                    const SizedBox(height: 6),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: context.colors.onEmphasis,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
                       ),
-                    )
-                  else
-                    const Expanded(child: SizedBox()),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: PrimaryAction(
-                      label: _step == _questions.length - 1 ? context.l10n.finish : context.l10n.next,
-                      onPressed: _answers[_step] != null
-                          ? (_step == _questions.length - 1 ? _finish : () => setState(() => _step++))
-                          : null,
                     ),
-                  ),
-                ],
+                    if (_lastScore != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.riskProfileScoreLabel(_lastScore!),
+                        style: TextStyle(
+                          color: context.colors.progress,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              RecordGroup(
+                child: Text(
+                  description,
+                  style: const TextStyle(fontSize: 13, height: 1.45),
+                ),
+              ),
+              const SizedBox(height: 20),
+              PrimaryAction(
+                label: l10n.gotIt,
+                onPressed: () => Navigator.pop(context),
+              ),
+              const SizedBox(height: 10),
+              SecondaryAction(
+                label: l10n.retakeRiskQuiz,
+                onPressed: _restartQuiz,
               ),
             ],
           ),
+        ),
+      );
+    }
+
+    final questions = _questions(l10n);
+    final question = questions[_step];
+
+    return Scaffold(
+      appBar: EditorialHeader(
+        title: Text(l10n.riskAssessment),
+        actions: [
+          if (_answers.every((a) => a != null))
+            TextButton(
+              onPressed: _finish,
+              child: Text(
+                l10n.finish,
+                style: TextStyle(color: context.colors.text),
+              ),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+          children: [
+            const EducationalDisclaimerBanner(),
+            const SizedBox(height: 14),
+            LinearProgressIndicator(
+              value: (_step + 1) / questions.length,
+              color: context.colors.text,
+              backgroundColor: context.colors.subtleSurface,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.riskQuizQuestionProgress(_step + 1, questions.length),
+              style: TextStyle(color: context.colors.muted, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              question.question,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 20),
+            Column(
+              children: [
+                for (final option in question.options)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _QuizOption(
+                      label: option.$2,
+                      selected: _answers[_step] == option.$1,
+                      onTap: () => setState(() => _answers[_step] = option.$1),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                if (_step > 0)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setState(() => _step--),
+                      child: Text(l10n.back),
+                    ),
+                  )
+                else
+                  const Expanded(child: SizedBox()),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: PrimaryAction(
+                    label: _step == questions.length - 1
+                        ? l10n.finish
+                        : l10n.next,
+                    onPressed: _answers[_step] != null
+                        ? (_step == questions.length - 1
+                              ? _finish
+                              : () => setState(() => _step++))
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -199,9 +340,12 @@ class _QuizQuestion {
 }
 
 class _QuizOption extends StatelessWidget {
-  const _QuizOption({required this.label, required this.value, required this.selected, required this.onTap});
+  const _QuizOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
-  final String value;
   final bool selected;
   final VoidCallback onTap;
 
@@ -213,9 +357,9 @@ class _QuizOption extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: selected ? AppColors.firefly : Colors.white,
+        color: selected ? context.colors.emphasis : context.colors.surface,
         border: Border.all(
-          color: selected ? AppColors.firefly : AppColors.border,
+          color: selected ? context.colors.text : context.colors.outline,
           width: selected ? 2 : 1,
         ),
         borderRadius: BorderRadius.circular(16),
@@ -226,15 +370,17 @@ class _QuizOption extends StatelessWidget {
             width: 24,
             height: 24,
             decoration: BoxDecoration(
-              color: selected ? Colors.white : Colors.transparent,
+              color: selected ? context.colors.surface : Colors.transparent,
               border: Border.all(
-                color: selected ? Colors.white : AppColors.border,
+                color: selected
+                    ? context.colors.surface
+                    : context.colors.outline,
                 width: 2,
               ),
               borderRadius: BorderRadius.circular(12),
             ),
             child: selected
-                ? const Icon(Icons.check, color: AppColors.firefly, size: 16)
+                ? Icon(Icons.check, color: context.colors.text, size: 16)
                 : null,
           ),
           const SizedBox(width: 16),
@@ -244,7 +390,9 @@ class _QuizOption extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : AppColors.firefly,
+                color: selected
+                    ? context.colors.onEmphasis
+                    : context.colors.text,
               ),
             ),
           ),

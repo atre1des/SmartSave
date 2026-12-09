@@ -1,3 +1,4 @@
+import '../../ai/models.dart';
 import '../../data/finance_repository.dart';
 import '../../data/financial_math.dart';
 import '../../shared/widgets.dart';
@@ -16,6 +17,9 @@ class FinancialAssistantService {
     if (query.isEmpty) {
       if (localized) return strings.localAssistantHint;
       return 'Ask me about your saved spending, budgets, goals, or investment thesis workflow.';
+    }
+    if (isTradeExecutionRequest(prompt)) {
+      return tradeExecutionRefusal(strings.localeName);
     }
 
     if (RegExp(r'budget|spend|бюджет|шығын|расход|трат').hasMatch(query)) {

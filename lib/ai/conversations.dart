@@ -30,9 +30,10 @@ class AIConversations extends ChangeNotifier {
   bool _disposed = false;
   bool _writable = true;
   bool _ready = false;
+  bool _editing = false;
 
   bool get ready => _ready;
-  bool get busy => _request != null;
+  bool get busy => _request != null || _editing;
   String? get activeId => _selected;
   Iterable<MapEntry<String, List<AIMessage>>> get entries => _entries.entries;
   List<AIMessage> get messages => _entries[_selected] ?? const [];
@@ -112,18 +113,46 @@ class AIConversations extends ChangeNotifier {
     _changed();
   }
 
-  void clear() {
-    if (!_canEdit || _selected == null) return;
-    _entries[_selected!] = const [];
-    _changed();
+  Future<bool> clear(String id) async {
+    if (_selected != id || messages.isEmpty) return false;
+    return _edit(() => _entries[id] = const []);
   }
 
-  void delete(String id) {
-    if (!_canEdit) return;
-    _entries.remove(id);
-    if (_selected == id) _selected = null;
-    _changed();
+  Future<bool> delete(String id) async {
+    if (!_entries.containsKey(id)) return false;
+    return _edit(() {
+      _entries.remove(id);
+      if (_selected == id) _selected = null;
+    });
   }
+
+  Future<bool> _edit(VoidCallback change) async {
+    if (!_canEdit || !_writable) return false;
+    final previous = Map.of(_entries);
+    final previousSelection = _selected;
+    _editing = true;
+    change();
+    final write = _save();
+    notifyListeners();
+    final saved = await write;
+    if (_disposed) return saved;
+    if (!saved) {
+      _entries
+        ..clear()
+        ..addAll(previous);
+      _selected = previousSelection;
+    }
+    _editing = false;
+    notifyListeners();
+    return saved;
+  }
+
+  String exportSelected({required String user, required String assistant}) => [
+    for (final message in messages)
+      if ((message.isUser || message.role == 'assistant') &&
+          !message.isStreaming)
+        '${message.isUser ? user : assistant}\n${message.content}',
+  ].join('\n\n');
 
   ConversationRequest? begin(String prompt, {bool retry = false}) {
     if (!_canEdit || prompt.trim().isEmpty) return null;
@@ -152,7 +181,7 @@ class AIConversations extends ChangeNotifier {
         ..._entries[request.id]!,
         reply,
       ]);
-      _save();
+      unawaited(_save());
     }
     await _writes;
     if (_disposed || !identical(_request, request)) return;
@@ -161,34 +190,34 @@ class AIConversations extends ChangeNotifier {
   }
 
   void _changed() {
-    _save();
+    unawaited(_save());
     notifyListeners();
   }
 
-  void _save() {
-    if (_writable) {
-      final snapshot = jsonEncode({
-        'activeId': _selected,
-        'conversations': [
-          for (final entry in _entries.entries)
-            {
-              'id': entry.key,
-              'messages': entry.value
-                  .map((message) => message.toJson())
-                  .toList(),
-            },
-        ],
-      });
-      _writes = _writes.then((_) async {
-        try {
-          if (!_disposed) {
-            await _repository.saveAssistantConversationHistory(snapshot);
-          }
-        } catch (_) {
-          debugPrint('[AIConversations] Could not save conversation history');
-        }
-      });
-    }
+  Future<bool> _save() async {
+    if (!_writable) return false;
+    final snapshot = jsonEncode({
+      'activeId': _selected,
+      'conversations': [
+        for (final entry in _entries.entries)
+          {
+            'id': entry.key,
+            'messages': entry.value.map((message) => message.toJson()).toList(),
+          },
+      ],
+    });
+    final write = _writes.then((_) async {
+      if (_disposed) return false;
+      try {
+        await _repository.saveAssistantConversationHistory(snapshot);
+        return true;
+      } catch (_) {
+        debugPrint('[AIConversations] Could not save conversation history');
+        return false;
+      }
+    });
+    _writes = write.then((_) {});
+    return write;
   }
 
   @override

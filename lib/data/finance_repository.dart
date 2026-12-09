@@ -9,6 +9,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqflite_common/sqflite.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 
+import 'capstone_demo_seed.dart';
+import 'deposits_snapshot.dart';
 import 'investment_models.dart';
 import '../../ai/models.dart';
 
@@ -677,87 +679,14 @@ class FinanceRepository {
         'created_at': now.toIso8601String(),
       });
     }
-    const products = [
-      [
-        'Freedom Bank',
-        'Стратегия',
-        3,
-        1950,
-        1791,
-        0,
-        0,
-        0,
-        'Fictional prototype rate-card sample',
-      ],
-      [
-        'Bereke Bank',
-        'Bereke+',
-        3,
-        1950,
-        1791,
-        1,
-        0,
-        0,
-        'Fictional prototype rate-card sample',
-      ],
-      [
-        'Kaspi.kz',
-        'Накопительный',
-        3,
-        1900,
-        1752,
-        1,
-        1,
-        0,
-        'Fictional prototype rate-card sample',
-      ],
-      [
-        'Eurasian Bank',
-        'TURBO',
-        3,
-        1900,
-        1767,
-        1,
-        0,
-        1,
-        'Fictional prototype rate-card sample',
-      ],
-      [
-        'Bank CenterCredit',
-        'Моя цель',
-        6,
-        1886,
-        1740,
-        1,
-        0,
-        1,
-        'Fictional prototype rate-card sample',
-      ],
-      [
-        'Bank RBK',
-        'Grand',
-        6,
-        1600,
-        1490,
-        0,
-        0,
-        1,
-        'Fictional prototype rate-card sample',
-      ],
-    ];
-    for (final row in products) {
-      await db.insert('deposit_products', {
-        'bank': row[0],
-        'product': row[1],
-        'term_months': row[2],
-        'effective_rate_bps': row[3],
-        'nominal_rate_bps': row[4],
-        'top_up': row[5],
-        'withdrawal': row[6],
-        'capitalization': row[7],
-        'source': row[8],
-      });
+    for (final entry in kDepositSnapshotProducts) {
+      await db.insert('deposit_products', entry.toDbRow());
     }
+    await db.insert(
+      'preferences',
+      {'key': 'deposit_snapshot_date', 'value': kDepositSnapshotDate},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<FinanceTransaction>> transactions({
@@ -920,6 +849,17 @@ class FinanceRepository {
       orderBy: 'effective_rate_bps DESC',
     );
     return rows.map(DepositProduct.fromMap).toList();
+  }
+
+  Future<String> depositSnapshotDate() async {
+    final rows = await _db.query(
+      'preferences',
+      where: 'key = ?',
+      whereArgs: ['deposit_snapshot_date'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return kDepositSnapshotDate;
+    return rows.first['value'] as String;
   }
 
   Future<List<Map<String, Object?>>> adviceHistory() =>
@@ -1419,6 +1359,25 @@ class FinanceRepository {
     );
   }
 
+  Future<String?> getPreference(String key) async {
+    final rows = await _db.query(
+      'preferences',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single['value'] as String;
+  }
+
+  Future<void> setPreference(String key, String value) async {
+    await _db.insert(
+      'preferences',
+      {'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   Future<List<AIMessage>> aiMessages() async {
     final rows = await _db.query('ai_messages', orderBy: 'timestamp ASC');
     return rows.map(AIMessage.fromMap).toList();
@@ -1451,6 +1410,43 @@ class FinanceRepository {
       }
       await _seed(txn);
     });
+  }
+
+  /// Replaces current user-editable records with the deterministic Capstone
+  /// demo dataset (36 transactions, 3 budgets, 2 goals, 2 theses, 2 holdings,
+  /// starter AI chat). Safe for both unauthenticated and signed-in accounts.
+  Future<CapstoneDemoSummary> resetToCapstoneDemoData({DateTime? now}) async {
+    for (final tx in await transactions()) {
+      if (tx.id != null) await deleteTransaction(tx.id!);
+    }
+    for (final goal in await goals()) {
+      if (goal.id != null) await deleteGoal(goal.id!);
+    }
+    for (final thesis in await investmentTheses()) {
+      if (thesis.id != null) await deleteInvestmentThesis(thesis.id!);
+    }
+    for (final holding in await portfolioHoldings()) {
+      if (holding.id != null) await deletePortfolioHolding(holding.id!);
+    }
+    await _db.delete('budgets');
+    await _db.insert(
+      'preferences',
+      {'key': 'opening_balance', 'value': '120000'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await _db.insert(
+      'preferences',
+      {'key': 'deposit_snapshot_date', 'value': kDepositSnapshotDate},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    final existingDeposits = await deposits();
+    if (existingDeposits.length != kDepositSnapshotProducts.length) {
+      await _db.delete('deposit_products');
+      for (final entry in kDepositSnapshotProducts) {
+        await _db.insert('deposit_products', entry.toDbRow());
+      }
+    }
+    return seedCapstoneDemoDataset(this, now: now);
   }
 
   // ===== Sync-related methods =====

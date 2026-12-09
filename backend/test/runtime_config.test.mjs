@@ -16,7 +16,7 @@ const cloud = {
   FIREBASE_PROJECT_ID: 'demo-smartsave-cloud',
 };
 
-test('local/emulator defaults remain usable and production cannot enable deletion', () => {
+test('local/emulator defaults remain usable and deletion requires explicit opt-in', () => {
   assert.deepEqual(runtimeConfig({}), {
     render: false,
     port: 3001,
@@ -26,9 +26,10 @@ test('local/emulator defaults remain usable and production cannot enable deletio
   });
   assert.equal(runtimeConfig({ PORT: '0' }).port, 0);
   assert.equal(runtimeConfig({ SMARTSAVE_ENABLE_ACCOUNT_DELETION: 'true' }).accountDeletionEnabled, true);
+  assert.equal(runtimeConfig({ NODE_ENV: 'production' }).accountDeletionEnabled, false);
   assert.equal(runtimeConfig({
     NODE_ENV: 'production', SMARTSAVE_ENABLE_ACCOUNT_DELETION: 'true',
-  }).accountDeletionEnabled, false);
+  }).accountDeletionEnabled, true);
 });
 
 test('Render rejects missing configuration, emulator attributes and invalid ports', () => {
@@ -41,7 +42,7 @@ test('Render rejects missing configuration, emulator attributes and invalid port
   assert.equal(openRouterKey({ OPENROUTER_API_KEY: ' paste_your_openrouter_key_here ' }), undefined);
 });
 
-test('Render loads a matching mounted credential and forces deletion off', (t) => {
+test('Render loads a matching mounted credential and respects deletion opt-in', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'smartsave-config-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const credentialPath = join(directory, 'firebase.json');
@@ -67,7 +68,8 @@ test('Render loads a matching mounted credential and forces deletion off', (t) =
   assert.equal(config.port, 10000);
   assert.equal(config.projectId, cloud.FIREBASE_PROJECT_ID);
   assert.equal(typeof config.credential.getAccessToken, 'function');
-  assert.equal(config.accountDeletionEnabled, false);
+  assert.equal(config.accountDeletionEnabled, true);
+  assert.equal(runtimeConfig({ ...env, SMARTSAVE_ENABLE_ACCOUNT_DELETION: 'false' }).accountDeletionEnabled, false);
   assert.throws(() => runtimeConfig({ ...env, FIREBASE_PROJECT_ID: 'wrong-project' }), /GOOGLE_APPLICATION_CREDENTIALS/);
   writeFileSync(credentialPath, 'malformed fixture');
   assert.throws(() => runtimeConfig(env), /GOOGLE_APPLICATION_CREDENTIALS/);

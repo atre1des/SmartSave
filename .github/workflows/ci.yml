@@ -1,11 +1,12 @@
 # GitHub Actions CI Workflow for SmartSave
-# Runs on push and pull requests to main and development branches
+# The experimental design runs the same checks on push.
 
 name: CI
 
 on:
   push:
-    branches: [main, development]
+    branches: [main, development, experimental/ui-v2, experimental/ui-v3-liquid-glass, capstone/final-integration]
+    tags: ['v*']
   pull_request:
     branches: [main, development]
 
@@ -67,12 +68,32 @@ jobs:
           files: coverage/lcov.info
           fail_ci_if_error: false
 
+  # Backend Node.js proxy tests
+  backend-test:
+    name: Backend Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install backend dependencies
+        run: npm --prefix backend ci
+
+      - name: Run backend tests
+        run: node --test backend/test/server.test.mjs backend/test/runtime_config.test.mjs
+
   # Android build
   build-android:
-    name: Build Android (Debug)
+    name: Build Android (Debug & Release)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [analyze, test]
+    needs: [analyze, test, backend-test]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -96,15 +117,41 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Build Android debug APK
-        run: flutter build apk --debug
+      - name: Build Android debug & release APK
+        env:
+          SMARTSAVE_BACKEND_URL: ${{ vars.SMARTSAVE_BACKEND_URL || 'https://smartsave-sl61.onrender.com' }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/development || "$GITHUB_REF" == refs/heads/capstone/final-integration || "$GITHUB_REF" == refs/tags/v* ]]; then
+            python3 - <<'PYTHON'
+          import os
+          from urllib.parse import urlsplit
 
-      - name: Upload APK artifact
+          url = urlsplit(os.environ["SMARTSAVE_BACKEND_URL"])
+          if (url.scheme != "https" or not url.hostname or
+              url.username is not None or url.password is not None or
+              url.query or url.fragment or url.path not in ("", "/")):
+              raise SystemExit("SMARTSAVE_BACKEND_URL must be a public HTTPS origin.")
+          PYTHON
+            flutter build apk --debug --dart-define="SMARTSAVE_BACKEND_URL=$SMARTSAVE_BACKEND_URL"
+            flutter build apk --release --dart-define="SMARTSAVE_BACKEND_URL=$SMARTSAVE_BACKEND_URL"
+          else
+            flutter build apk --debug
+            flutter build apk --release
+          fi
+
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
 
   # iOS build (no codesign - for validation only)
   build-ios:

@@ -17,7 +17,7 @@ class DepositRatesScreen extends ConsumerStatefulWidget {
 }
 
 class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
-  int _term = 3;
+  int? _term = 3;
   bool _topUp = false;
   bool _withdrawal = false;
   bool _compare = false;
@@ -27,44 +27,72 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
   Widget build(BuildContext context) {
     final finance = ref.watch(financeControllerProvider);
     final products = finance.products
-        .where(
-          (product) =>
-              product.termMonths == _term || product.termMonths < _term,
-        )
+        .where((product) => _term == null || product.termMonths <= _term!)
         .where((product) => !_topUp || product.topUp)
         .where((product) => !_withdrawal || product.withdrawal)
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        leading: Navigator.of(context).canPop() ? BackButton() : null,
+      appBar: EditorialHeader(
+        leading: ModalRoute.of(context)?.isFirst == true &&
+                ref.watch(homeShortcutTabProvider) == 1
+            ? BackButton(onPressed: () => selectMainTab(ref, 0))
+            : null,
         title: Text(context.l10n.deposits),
       ),
       body: SafeArea(
         child: finance.isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.firefly),
+            ? Center(
+                child: CircularProgressIndicator(color: context.colors.text),
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 children: [
+                  const EducationalDisclaimerBanner(),
+                  const SizedBox(height: 10),
+                  RecordGroup(
+                    color: context.colors.subtleSurface,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.update_outlined,
+                          size: 16,
+                          color: context.colors.muted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.l10n.depositSnapshotUpdated(
+                              finance.depositSnapshotDate,
+                            ),
+                            style: TextStyle(
+                              color: context.colors.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Text(
-                    context.l10n.deposits,
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
                     context.l10n.sampleDepositHeading,
-                    style: TextStyle(color: AppColors.muted, fontSize: 11),
+                    style: TextStyle(color: context.colors.muted, fontSize: 11),
                   ),
                   const SizedBox(height: 13),
-                  Row(
+                  Wrap(
                     children: [
-                      for (final term in [3, 6, 12])
+                      for (final term in <int?>[3, 6, 12, null])
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: Pill(
-                            label: '$term months',
+                            label: term == null
+                                ? context.l10n.all
+                                : '$term months',
                             selected: _term == term,
                             onTap: () => setState(() => _term = term),
                           ),
@@ -95,7 +123,7 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
                     const SizedBox(height: 6),
                     Text(
                       context.l10n.compareLimit,
-                      style: TextStyle(color: AppColors.muted, fontSize: 12),
+                      style: TextStyle(color: context.colors.muted, fontSize: 12),
                     ),
                   ],
                   const SizedBox(height: 6),
@@ -149,7 +177,7 @@ class _DepositRatesScreenState extends ConsumerState<DepositRatesScreen> {
                   const SizedBox(height: 8),
                   Text(
                     context.l10n.sampleDepositDisclaimer,
-                    style: TextStyle(color: AppColors.muted, fontSize: 11),
+                    style: TextStyle(color: context.colors.muted, fontSize: 11),
                   ),
                 ],
               ),
@@ -170,7 +198,7 @@ class _DepositRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => SurfaceCard(
+  Widget build(BuildContext context) => RecordGroup(
     onTap: onTap,
     padding: const EdgeInsets.all(14),
     child: Row(
@@ -179,11 +207,11 @@ class _DepositRow extends StatelessWidget {
           Checkbox(value: selected, onChanged: (_) => onTap())
         else
           CircleAvatar(
-            backgroundColor: AppColors.mintLight,
+            backgroundColor: context.colors.accentSurface(context.colors.highlight),
             child: Text(
               product.bank.substring(0, 2).toUpperCase(),
-              style: const TextStyle(
-                color: AppColors.firefly,
+              style: TextStyle(
+                color: context.colors.text,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -202,11 +230,11 @@ class _DepositRow extends StatelessWidget {
               ),
               Text(
                 '${product.product} · ${product.termMonths} mo',
-                style: const TextStyle(color: AppColors.muted, fontSize: 11),
+                style: TextStyle(color: context.colors.muted, fontSize: 11),
               ),
               Text(
                 'Nominal ${(product.nominalRateBps / 100).toStringAsFixed(2)}%',
-                style: const TextStyle(color: AppColors.muted, fontSize: 11),
+                style: TextStyle(color: context.colors.muted, fontSize: 11),
               ),
             ],
           ),
@@ -220,7 +248,7 @@ class _DepositRow extends StatelessWidget {
             ),
             Text(
               context.l10n.effectiveRate,
-              style: TextStyle(color: AppColors.muted, fontSize: 10),
+              style: TextStyle(color: context.colors.muted, fontSize: 10),
             ),
           ],
         ),
@@ -234,38 +262,38 @@ class DepositDetailsScreen extends StatelessWidget {
   final DepositProduct product;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.depositDetails)),
+    appBar: EditorialHeader(title: Text(context.l10n.depositDetails)),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          SurfaceCard(
-            color: AppColors.firefly,
+          RecordGroup(
+            color: context.colors.emphasis,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '${product.bank} · ${product.product}',
-                  style: const TextStyle(color: AppColors.mintLight),
+                  style: TextStyle(color: context.colors.emphasisMuted),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '${(product.effectiveRateBps / 100).toStringAsFixed(2)}%',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.colors.onEmphasis,
                     fontSize: 30,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   context.l10n.effectiveIndicative,
-                  style: TextStyle(color: AppColors.mint),
+                  style: TextStyle(color: context.colors.progress),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          SurfaceCard(
+          RecordGroup(
             child: Column(
               children: [
                 LabeledValue(
@@ -282,6 +310,13 @@ class DepositDetailsScreen extends StatelessWidget {
                 LabeledValue(label: context.l10n.currency, value: 'Tenge (KZT)'),
                 const Divider(),
                 LabeledValue(
+                  label: context.l10n.monthlyCapitalizationLabel,
+                  value: product.capitalization
+                      ? context.l10n.yesLabel
+                      : context.l10n.noLabel,
+                ),
+                const Divider(),
+                LabeledValue(
                   label: context.l10n.guarantee,
                   value: 'KDIF, limits apply',
                 ),
@@ -289,7 +324,7 @@ class DepositDetailsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          SurfaceCard(
+          RecordGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -299,8 +334,13 @@ class DepositDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'On 1 000 000 ₸ · about ${context.formatTenge(estimateSimpleInterest(principalTenge: 1000000, nominalRateBps: product.nominalRateBps, months: product.termMonths))} in ${product.termMonths} months (simple estimate).',
+                  'On 1 000 000 ₸ · ${context.l10n.simpleInterestLabel}: ${context.formatTenge(estimateSimpleInterest(principalTenge: 1000000, nominalRateBps: product.nominalRateBps, months: product.termMonths))} in ${product.termMonths} months.',
                   style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${context.l10n.compoundInterestLabel}: ${context.formatTenge(estimateCompoundInterest(principalTenge: 1000000, nominalRateBps: product.nominalRateBps, months: product.termMonths))}.',
+                  style: TextStyle(fontSize: 12, color: context.colors.muted),
                 ),
                 const SizedBox(height: 4),
                 TextButton(
@@ -312,8 +352,8 @@ class DepositDetailsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          SurfaceCard(
-            color: AppColors.paleGold,
+          RecordGroup(
+            color: context.colors.noticeSurface,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -380,19 +420,30 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
     final product = widget.product;
     final amount =
         int.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    final income = product == null
+    final simpleIncome = product == null
         ? 0
         : estimateSimpleInterest(
             principalTenge: amount,
             nominalRateBps: product.nominalRateBps,
             months: _term,
           );
+    final compoundIncome = product == null
+        ? 0
+        : estimateCompoundInterest(
+            principalTenge: amount,
+            nominalRateBps: product.nominalRateBps,
+            months: _term,
+          );
+    final primaryIncome =
+        (product?.capitalization ?? false) ? compoundIncome : simpleIncome;
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.depositCalculator)),
+      appBar: EditorialHeader(title: Text(context.l10n.depositCalculator)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            const EducationalDisclaimerBanner(),
+            const SizedBox(height: 12),
             TextField(
               controller: _amount,
               keyboardType: TextInputType.number,
@@ -417,26 +468,31 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            SurfaceCard(
-              color: AppColors.mintLight,
+            RecordGroup(
+              color: context.colors.subtleSurface,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(context.l10n.estimatedIncome),
-                  const SizedBox(height: 4),
-                  Text(
-                    '≈ ${context.formatTenge(income)}',
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  FinancialFigure(
+                    '≈ ${context.formatTenge(primaryIncome)}',
+                    label: context.l10n.estimatedIncome,
                   ),
                   Text(
-                    'in $_term months · nominal rate, no top-ups',
-                    style: const TextStyle(
+                    'in $_term months · ${(product?.capitalization ?? false) ? context.l10n.compoundInterestLabel : context.l10n.simpleInterestLabel}',
+                    style: TextStyle(
                       fontSize: 11,
-                      color: AppColors.muted,
+                      color: context.colors.muted,
                     ),
+                  ),
+                  const Divider(height: 18),
+                  LabeledValue(
+                    label: context.l10n.simpleInterestLabel,
+                    value: context.formatTenge(simpleIncome),
+                  ),
+                  const SizedBox(height: 4),
+                  LabeledValue(
+                    label: context.l10n.compoundInterestLabel,
+                    value: context.formatTenge(compoundIncome),
                   ),
                 ],
               ),
@@ -444,7 +500,7 @@ class _DepositCalculatorScreenState extends State<DepositCalculatorScreen> {
             const SizedBox(height: 12),
             Text(
               context.l10n.depositCalculationNotice,
-              style: TextStyle(fontSize: 11, color: AppColors.muted),
+              style: TextStyle(fontSize: 11, color: context.colors.muted),
             ),
             const SizedBox(height: 20),
             PrimaryAction(
@@ -463,7 +519,7 @@ class DepositComparisonScreen extends StatelessWidget {
   final List<DepositProduct> products;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.filtersComparison)),
+    appBar: EditorialHeader(title: Text(context.l10n.filtersComparison)),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
@@ -477,7 +533,7 @@ class DepositComparisonScreen extends StatelessWidget {
             const _NoDeposits(onReset: null)
           else ...[
             for (final product in products)
-              SurfaceCard(
+              RecordGroup(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,7 +560,7 @@ class DepositComparisonScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             context.l10n.compareSampleRates,
-            style: TextStyle(color: AppColors.muted, fontSize: 11),
+            style: TextStyle(color: context.colors.muted, fontSize: 11),
           ),
         ],
       ),
@@ -517,13 +573,13 @@ class WhyDepositScreen extends StatelessWidget {
   final DepositProduct product;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.whyDeposit)),
+    appBar: EditorialHeader(title: Text(context.l10n.whyDeposit)),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          SurfaceCard(
-            color: AppColors.mintLight,
+          RecordGroup(
+            color: context.colors.subtleSurface,
             child: Text(
               '${product.bank} · ${(product.effectiveRateBps / 100).toStringAsFixed(2)}% ГЭСВ · ${product.termMonths} months',
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -531,7 +587,7 @@ class WhyDepositScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           SectionHeading(context.l10n.recommendedBecause),
-          SurfaceCard(
+          RecordGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -545,7 +601,7 @@ class WhyDepositScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           SectionHeading(context.l10n.checkBeforeOpening),
-          SurfaceCard(
+          RecordGroup(
             child: Text(
               context.l10n.depositTermsVary,
               style: TextStyle(fontSize: 12),
@@ -555,7 +611,7 @@ class WhyDepositScreen extends StatelessWidget {
           SectionHeading(context.l10n.dataSources),
           Text(
             context.l10n.sampleRateDateNotice,
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
+            style: TextStyle(color: context.colors.muted, fontSize: 12),
           ),
           const SizedBox(height: 20),
           PrimaryAction(
@@ -587,14 +643,16 @@ class InvestScreen extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineLarge,
           ),
           const SizedBox(height: 10),
-          SurfaceCard(
-            color: AppColors.firefly,
+          const EducationalDisclaimerBanner(),
+          const SizedBox(height: 10),
+          RecordGroup(
+            color: context.colors.emphasis,
             onTap: () => _push(context, const InvestmentIntelligenceScreen()),
             child: Row(
               children: [
                 Icon(
                   Icons.auto_awesome,
-                  color: AppColors.mint,
+                  color: context.colors.progress,
                   size: 24,
                 ),
                 SizedBox(width: 10),
@@ -605,25 +663,25 @@ class InvestScreen extends StatelessWidget {
                       Text(
                         context.l10n.investmentIntelligence,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.colors.onEmphasis,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       SizedBox(height: 4),
                       Text(
                         context.l10n.challengeThesis,
-                        style: TextStyle(color: Colors.white70, fontSize: 10),
+                        style: TextStyle(color: context.colors.onEmphasis, fontSize: 10),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: Colors.white),
+                Icon(Icons.chevron_right, color: context.colors.onEmphasis),
               ],
             ),
           ),
           const SizedBox(height: 10),
-          SurfaceCard(
-            color: AppColors.mintLight,
+          RecordGroup(
+            color: context.colors.subtleSurface,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
@@ -650,8 +708,8 @@ class InvestScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 8),
-          SurfaceCard(
-            color: AppColors.mintLight,
+          RecordGroup(
+            color: context.colors.subtleSurface,
             onTap: () => _push(context, const BondsLaterScreen()),
             child: Row(
               children: [
@@ -665,7 +723,7 @@ class InvestScreen extends StatelessWidget {
                       ),
                       Text(
                         context.l10n.comingLater,
-                        style: TextStyle(color: AppColors.muted, fontSize: 12),
+                        style: TextStyle(color: context.colors.muted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -677,7 +735,7 @@ class InvestScreen extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             context.l10n.fictionalStocks,
-            style: TextStyle(color: AppColors.muted, fontSize: 11),
+            style: TextStyle(color: context.colors.muted, fontSize: 11),
           ),
         ],
       ),
@@ -690,17 +748,17 @@ class _StockTile extends StatelessWidget {
   final (String, String, String, String, String, bool) stock;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => SurfaceCard(
+  Widget build(BuildContext context) => RecordGroup(
     onTap: onTap,
     padding: const EdgeInsets.all(12),
     child: Row(
       children: [
         CircleAvatar(
-          backgroundColor: AppColors.mintLight,
+          backgroundColor: context.colors.subtleSurface,
           child: Text(
             stock.$2.substring(0, 2),
-            style: const TextStyle(
-              color: AppColors.firefly,
+            style: TextStyle(
+              color: context.colors.text,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -723,7 +781,7 @@ class _StockTile extends StatelessWidget {
                 '${stock.$2} · ${stock.$3} risk',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.muted, fontSize: 11),
+                style: TextStyle(color: context.colors.muted, fontSize: 11),
               ),
               Text(
                 stock.$6 ? context.l10n.fitsProfile : context.l10n.aboveProfile,
@@ -731,7 +789,7 @@ class _StockTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 10,
-                  color: stock.$6 ? AppColors.success : AppColors.wine,
+                  color: stock.$6 ? context.colors.positive : context.colors.error,
                 ),
               ),
             ],
@@ -755,8 +813,8 @@ class _StockTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   color: stock.$5.startsWith('+')
-                      ? AppColors.success
-                      : AppColors.wine,
+                      ? context.colors.positive
+                      : context.colors.error,
                 ),
               ),
             ],
@@ -799,18 +857,15 @@ class _StockDetailsScreenState extends ConsumerState<StockDetailsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('${widget.stock.$1} · ${widget.stock.$2}')),
+    appBar: EditorialHeader(title: Text('${widget.stock.$1} · ${widget.stock.$2}')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text(
-            widget.stock.$4,
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
-          ),
+          FinancialFigure(widget.stock.$4),
           Text(
             '${widget.stock.$5} today',
-            style: const TextStyle(color: AppColors.success),
+            style: TextStyle(color: context.colors.positive),
           ),
           const SizedBox(height: 14),
           Row(
@@ -829,18 +884,18 @@ class _StockDetailsScreenState extends ConsumerState<StockDetailsScreen> {
           Container(
             height: 150,
             decoration: BoxDecoration(
-              color: AppColors.mintLight,
+              color: context.colors.subtleSurface,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Center(
               child: Text(
                 context.l10n.sampleTrend,
-                style: TextStyle(color: AppColors.muted),
+                style: TextStyle(color: context.colors.muted),
               ),
             ),
           ),
           const SizedBox(height: 16),
-          SurfaceCard(
+          RecordGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -862,7 +917,7 @@ class _StockDetailsScreenState extends ConsumerState<StockDetailsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   context.l10n.companySampleWarning,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  style: TextStyle(fontSize: 12, color: context.colors.muted),
                 ),
               ],
             ),
@@ -870,7 +925,7 @@ class _StockDetailsScreenState extends ConsumerState<StockDetailsScreen> {
           const SizedBox(height: 12),
           Text(
             context.l10n.sampleAdviceSource,
-            style: TextStyle(color: AppColors.muted, fontSize: 11),
+            style: TextStyle(color: context.colors.muted, fontSize: 11),
           ),
           const SizedBox(height: 18),
           FutureBuilder<bool>(
@@ -892,13 +947,13 @@ class BondsLaterScreen extends StatelessWidget {
   const BondsLaterScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.bondsAuto)),
+    appBar: EditorialHeader(title: Text(context.l10n.bondsAuto)),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          SurfaceCard(
-            color: AppColors.mintLight,
+          RecordGroup(
+            color: context.colors.subtleSurface,
             child: Text(
               context.l10n.comingLater,
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -906,7 +961,7 @@ class BondsLaterScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionHeading(context.l10n.whatPlanned),
-          SurfaceCard(
+          RecordGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -923,7 +978,7 @@ class BondsLaterScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             context.l10n.licensedBrokerNotice,
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
+            style: TextStyle(color: context.colors.muted, fontSize: 12),
           ),
           const SizedBox(height: 20),
           PrimaryAction(
@@ -943,10 +998,10 @@ class _NoDeposits extends StatelessWidget {
   const _NoDeposits({this.onReset});
   final VoidCallback? onReset;
   @override
-  Widget build(BuildContext context) => SurfaceCard(
+  Widget build(BuildContext context) => RecordGroup(
     child: Column(
       children: [
-        const Icon(Icons.search_off, size: 38, color: AppColors.muted),
+        Icon(Icons.search_off, size: 38, color: context.colors.muted),
         const SizedBox(height: 10),
         Text(
           context.l10n.noMatchingDeposits,
@@ -956,7 +1011,7 @@ class _NoDeposits extends StatelessWidget {
         Text(
           context.l10n.fewerFilters,
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted, fontSize: 12),
+          style: TextStyle(color: context.colors.muted, fontSize: 12),
         ),
         if (onReset != null)
           TextButton(onPressed: onReset, child: Text(context.l10n.resetFilters)),
@@ -969,14 +1024,14 @@ class GoalPickerScreen extends StatelessWidget {
   const GoalPickerScreen({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.linkGoal)),
+    appBar: EditorialHeader(title: Text(context.l10n.linkGoal)),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Text(
             context.l10n.depositGoalNotice,
-            style: TextStyle(color: AppColors.muted),
+            style: TextStyle(color: context.colors.muted),
           ),
           const SizedBox(height: 16),
           for (final name in ['New laptop', 'Emergency fund', 'Trip'])

@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'capstone_demo_seed.dart';
+import 'deposits_snapshot.dart';
 import 'finance_repository.dart';
+import 'metrics_service.dart';
 
 class FinanceController extends ChangeNotifier {
   FinanceController(this.repository);
@@ -11,6 +14,7 @@ class FinanceController extends ChangeNotifier {
   Map<String, int> spending = const {};
   Map<String, int> budgetLimits = const {};
   List<DepositProduct> products = const [];
+  String depositSnapshotDate = kDepositSnapshotDate;
   int balance = 0;
   int monthlySpend = 0;
   bool isLoading = true;
@@ -39,6 +43,7 @@ class FinanceController extends ChangeNotifier {
         repository.deposits(),
         repository.totalBalance(),
         repository.spentThisMonth(),
+        repository.depositSnapshotDate(),
       ]);
       if (_disposed || generation != _refreshGeneration) return;
       transactions = values[0] as List<FinanceTransaction>;
@@ -48,6 +53,7 @@ class FinanceController extends ChangeNotifier {
       products = values[4] as List<DepositProduct>;
       balance = values[5] as int;
       monthlySpend = values[6] as int;
+      depositSnapshotDate = values[7] as String;
     } catch (error) {
       if (!_disposed && generation == _refreshGeneration) {
         loadError = 'Could not load local financial records.';
@@ -61,7 +67,11 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<void> saveTransaction(FinanceTransaction transaction) async {
+    final isNew = transaction.id == null;
     await repository.saveTransaction(transaction);
+    if (isNew) {
+      await MetricsService(repository).record(PilotMetricEvent.transactionCreated);
+    }
     await refresh();
   }
 
@@ -71,7 +81,11 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<int> saveGoal(SavingsGoal goal) async {
+    final isNew = goal.id == null;
     final id = await repository.saveGoal(goal);
+    if (isNew) {
+      await MetricsService(repository).record(PilotMetricEvent.goalCreated);
+    }
     await refresh();
     return id;
   }
@@ -100,5 +114,11 @@ class FinanceController extends ChangeNotifier {
   Future<void> resetDemoData() async {
     await repository.resetDemoData();
     await refresh();
+  }
+
+  Future<CapstoneDemoSummary> resetToCapstoneDemoData({DateTime? now}) async {
+    final summary = await repository.resetToCapstoneDemoData(now: now);
+    await refresh();
+    return summary;
   }
 }
